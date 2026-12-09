@@ -209,7 +209,7 @@ if (!class_exists(__NAMESPACE__ . '\Language_Switch', false)) {
 
             //TODO what is theme_index? theme_index_page?
             global $oes_index;
-            $slug = oes_get_index_page($oes_index ?? '')['slug'] == 'index'; //$oes->theme_index['slug'] ?? 'index'
+            $slug = oes_get_index_page($oes_index ?? '')['slug'] ?? 'index'; //$oes->theme_index['slug'] ?? 'index'
             if ($this->current_url === get_site_url() . '/' . $slug . '/')
                 $this->links_for_index();
 
