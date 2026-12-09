@@ -9,7 +9,9 @@ namespace OES\Field;
  */
 function render(array $args): string
 {
-    global $oes_post, $oes_term, $oes_language;
+    global $oes_post, $oes_term;
+
+    $language = oes_normalize_language();
 
     if ((empty($oes_post) && empty($oes_term)) || empty($args['field'])) {
         return '';
@@ -53,10 +55,10 @@ function render(array $args): string
         return '';
     }
 
-    $header = build_header($args, $oes_language, $oes_post, $oes_term);
+    $header = build_header($args, $language, $oes_post, $oes_term);
 
-    $prefix = $args['prefix'][$oes_language]
-        ?? $args['prefix_' . $oes_language]
+    $prefix = $args['prefix'][$language]
+        ?? $args['prefix_' . $language]
         ?? ($args['prefix'] ?? '');
 
     $class = $args['class'] ?? '';
