@@ -196,10 +196,10 @@ function oes_get_archive_loop_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the citation.
+ * Get the HTML representation of the citation.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the citation.
+ * @return string Return the HTML representation of the citation.
  */
 function oes_get_citation_html(array $args = []): string
 {
@@ -218,10 +218,10 @@ function oes_get_citation_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the note list.
+ * Get the HTML representation of the note list.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the note list.
+ * @return string Return the HTML representation of the note list.
  */
 function oes_get_notes_html(array $args = []): string
 {
@@ -242,10 +242,10 @@ function oes_get_notes_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the post abstract.
+ * Get the HTML representation of the post abstract.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the post abstract.
+ * @return string Return the HTML representation of the post abstract.
  */
 function oes_get_abstract_html(array $args = []): string
 {
@@ -284,10 +284,10 @@ function oes_get_abstract_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the literature list.
+ * Get the HTML representation of the literature list.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the literature list.
+ * @return string Return the HTML representation of the literature list.
  */
 function oes_get_literature_html(array $args = []): string
 {
@@ -356,12 +356,11 @@ function oes_get_literature_html(array $args = []): string
     return $literatureHTML;
 }
 
-
 /**
- * Get the html representation of the connected terms.
+ * Get the HTML representation of the connected terms.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the connected terms.
+ * @return string Return the HTML representation of the connected terms.
  */
 function oes_get_terms_html(array $args = []): string
 {
@@ -461,10 +460,10 @@ function oes_get_terms(int $postID, array $taxonomies = []): array
 }
 
 /**
- * Get the html representation of the featured image.
+ * Get the HTML representation of the featured image.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the featured image.
+ * @return string Return the HTML representation of the featured image.
  */
 function oes_get_featured_image_html(array $args = []): string
 {
@@ -521,7 +520,7 @@ function oes_get_featured_image_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the display title.
+ * Get the HTML representation of the display title.
  *
  * @param array $args {
  *     Optional. Arguments for building the title.
@@ -529,7 +528,7 @@ function oes_get_featured_image_html(array $args = []): string
  * @type string $htmlTag The HTML tag to wrap the title in. Default 'h1'.
  * @type bool $isLink Whether to wrap the title in a link to the post/term. Default false.
  * }
- * @return string Return the html representation of the display title, or an empty string if no title is found.
+ * @return string Return the HTML representation of the display title, or an empty string if no title is found.
  */
 function oes_get_display_title_html(array $args = []): string
 {
@@ -575,7 +574,7 @@ function oes_get_display_title_html(array $args = []): string
 }
 
 /**
- * Get the html representation of a post link.
+ * Get the HTML representation of a post link.
  *
  * @param array $args {
  *     Optional. Arguments for building the link.
@@ -583,7 +582,7 @@ function oes_get_display_title_html(array $args = []): string
  * @type string $htmlTag The HTML tag to wrap the link in. Default 'div'.
  * @type array $labels Optional labels that overwrite the post title.
  * }
- * @return string Return the html representation of the display title, or an empty string if no title is found.
+ * @return string Return the HTML representation of the display title, or an empty string if no title is found.
  */
 function oes_get_post_link_html(array $args = []): string
 {
@@ -627,10 +626,10 @@ function oes_get_post_link_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the author byline.
+ * Get the HTML representation of the author byline.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the author byline.
+ * @return string Return the HTML representation of the author byline.
  */
 function oes_get_author_byline_html(array $args = []): string
 {
@@ -649,10 +648,10 @@ function oes_get_author_byline_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the author vita.
+ * Get the HTML representation of the author vita.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the author vita.
+ * @return string Return the HTML representation of the author vita.
  */
 function oes_get_author_vita_html(array $args = []): string
 {
@@ -678,10 +677,10 @@ function oes_get_author_vita_html(array $args = []): string
 
 
 /**
- * Get the html representation of the version information.
+ * Get the HTML representation of the version information.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the version information.
+ * @return string Return the HTML representation of the version information.
  */
 function oes_get_version_info_html(array $args = []): string
 {
@@ -722,10 +721,10 @@ function oes_get_version_info_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the translation link.
+ * Get the HTML representation of the translation link.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the translation link.
+ * @return string Return the HTML representation of the translation link.
  */
 function oes_get_translation_link_html(array $args = []): string
 {
