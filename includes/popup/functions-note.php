@@ -16,7 +16,6 @@ if (!defined('ABSPATH')) exit; // Exit if accessed directly
  */
 function render_single_note(array $args, string $content = ""): string
 {
-    /* get post id */
     global $oes_post, $oesNotes;
     $postID = $oes_post ? $oes_post->object_ID : ($GLOBALS['post'] ? $GLOBALS['post']->ID : null);
 
@@ -24,41 +23,40 @@ function render_single_note(array $args, string $content = ""): string
         return '';
     }
 
-    /* get note number */
     $number = (!isset($oesNotes[$postID]) || count($oesNotes[$postID]['used_reference_numbers']) == 0) ?
         1 :
         max($oesNotes[$postID]['used_reference_numbers']) + 1;
 
-    /* render content */
     $content = do_shortcode($content);
-
-    /* replace paragraph characters */
     $content = str_replace(['<p>', '</p>'], ['', '<br /><br />'], $content);
 
-    /* update class variable */
     if (!isset($oesNotes[$postID])) {
 
-        if (!isset($GLOBALS['current_notes_post_number'])) $GLOBALS['current_notes_post_number'] = 0;
+        if (!isset($GLOBALS['oes_notes_number_' . $postID])) {
+            $GLOBALS['oes_notes_number_' . $postID] = 0;
+        }
 
         $oesNotes[$postID] = [
-            'notes_post_number' => $GLOBALS['current_notes_post_number'],
+            'notes_post_number' => $GLOBALS['oes_notes_number_' . $postID],
             'used_reference_numbers' => [$number],
             'notes' => [$number => $content]
         ];
-        $GLOBALS['current_notes_post_number']++;
+
+        $GLOBALS['oes_notes_number_'. $postID]++;
     } else {
         $oesNotes[$postID]['used_reference_numbers'][] = $number;
         $oesNotes[$postID]['notes'][$number] = $content;
     }
 
-    /* replace note paragraphs */
     $content = str_replace(['<oesnotep>', '</oesnotep>'], ['', '<br/>'], $content);
 
-    /* create note */
+    //@oesLegacy
     global $oes_is_pdf;
-    return ($oes_is_pdf ?? false) ?
-        ('<span id="note' . $number . '" class="oes-pdf-note oes-pdf-link">[' . $number . ']</span>') :
-        get_single_html(
+    if($oes_is_pdf){
+        return '<span id="note' . $number . '" class="oes-pdf-note oes-pdf-link">[' . $number . ']</span>';
+    }
+
+    return get_single_html(
             $number,
             '<sup id="popup' . $number . '">' . $number . '</sup>',
             $content,

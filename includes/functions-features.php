@@ -355,7 +355,6 @@ function popup(): void
 function notes(): void
 {
     oes_add_style('oes-note', '/includes/popup/assets/note.css');
-    oes_add_script('oes-note', '/includes/popup/assets/note.js');
     oes_add_script_admin('oes-note-admin', '/includes/popup/assets/note-admin.js', ['wp-rich-text', 'wp-element', 'wp-editor']);
     include_once __DIR__ . '/popup/functions-note.php';
     add_filter('oes/popups_render_for_frontend', '\OES\Popup\add_notes_replace_variable');
