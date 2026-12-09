@@ -267,13 +267,11 @@ function oes_archive_count_html($args = []): string
 
     return sprintf('<div class="oes-subheader-count">' .
         '<span class="oes-archive-count-number">%s</span>&nbsp;' .
-        '<span class="oes-archive-count-label-singular" %s>%s</span>' .
-        '<span class="oes-archive-count-label-plural" %s>%s</span>' .
+        '<span class="oes-archive-count-label-singular" style="display:none">%s</span>' .
+        '<span class="oes-archive-count-label-plural" style="display:none">%s</span>' .
         '</div>',
         $oes_archive_count,
-        (($oes_archive_count > 1) ? 'style="display:none"' : ''),
         $labelSingular,
-        (($oes_archive_count < 2) ? 'style="display:none"' : ''),
         $labelPlural);
 }
 
