@@ -1050,7 +1050,11 @@ if (!class_exists('OES_Archive', false)) {
          */
         public function sort_prepared_posts(): void
         {
-            ksort($this->prepared_posts);
+            uksort($this->prepared_posts, function ($a, $b) {
+                if ($a === 'other') return 1;
+                if ($b === 'other') return -1;
+                return strcmp($a, $b);
+            });
         }
 
         /**
