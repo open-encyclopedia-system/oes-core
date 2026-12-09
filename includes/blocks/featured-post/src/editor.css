@@ -10,4 +10,14 @@
   font-weight: bold;
 }
 
+.oes-featured-post__title {
+  background-color: grey;
+  color: white;
+  padding: 5px 10px;
+}
+
+.oes-featured-post__title::before {
+  content: "FEATURED POST: ";
+}
+
 /*# sourceMappingURL=editor.css.map */

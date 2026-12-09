@@ -38,6 +38,19 @@ export default function Edit({ attributes, setAttributes }) {
         postOptions.push({ value: 0, label: __('Loading…', 'oes') });
     }
 
+    const selectedPost = useSelect(
+        (select) =>
+            oes_post_ID && oes_post_type
+                ? select('core').getEntityRecord('postType', oes_post_type, oes_post_ID)
+                : null,
+        [oes_post_ID, oes_post_type]
+    );
+
+    const selectedTitle =
+        selectedPost?.title?.raw ||
+        selectedPost?.title?.rendered ||
+        '';
+
     const blockProps = useBlockProps();
     const innerBlocksProps = useInnerBlocksProps(blockProps, {
         template: TEMPLATE
@@ -78,6 +91,13 @@ export default function Edit({ attributes, setAttributes }) {
     return (
         <>
             {inspector}
+            <div className="oes-featured-post__title">
+                {oes_post_ID
+                    ? selectedPost
+                        ? selectedTitle || __('(no title)', 'oes')
+                        : __('Loading…', 'oes')
+                    : __('Random post of this type will be shown.', 'oes')}
+            </div>
             <div {...innerBlocksProps} />
         </>
     );
