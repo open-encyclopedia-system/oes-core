@@ -533,6 +533,9 @@ function navigation(bool $blockTheme = true): void
         add_filter($hook, '\OES\Navigation\redirect_page');
     }
 
+    add_filter('template_include', '\OES\Navigation\fix_index_page_status', 99);
+    add_filter('wp_robots', '\OES\Navigation\set_index_page_robots');
+
     if ($blockTheme) {
         add_action('admin_head-customize.php', '\OES\Navigation\admin_head_nav_menus');
         add_action('admin_head-nav-menus.php', '\OES\Navigation\admin_head_nav_menus');

@@ -101,3 +101,34 @@ function localize_templates(array $templates, string $lang): array
     }
     return $localized;
 }
+
+/**
+ * Prevent index pages to be treated as 404
+ * @param $template
+ * @return mixed
+ */
+function fix_index_page_status($template) {
+    global $oes_is_index_page, $wp_query;
+
+    if (!empty($oes_is_index_page)) {
+        status_header(200);
+        $wp_query->is_404 = false;
+    }
+    return $template;
+};
+
+/**
+ * Prevent index pages to be treated as 404
+ *
+ * @param $robots
+ * @return mixed
+ */
+function set_index_page_robots($robots) {
+    global $oes_is_index_page;
+    if (!empty($oes_is_index_page)) {
+        $robots['noindex'] = true;
+        $robots['follow']  = true;
+        unset($robots['index']);
+    }
+    return $robots;
+}
