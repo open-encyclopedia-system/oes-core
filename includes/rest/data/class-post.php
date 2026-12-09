@@ -869,7 +869,7 @@ if (!class_exists(__NAMESPACE__ . '\Post', false)) {
          */
         protected function prepare_post_object($value, array $args = [], array $additional = []): array
         {
-            if(($value['type'] ?? null) == 'image'){
+            if(is_array($value) && ($value['type'] ?? null) == 'image'){
                 return $this->prepare_image_object($value);
             }
 
