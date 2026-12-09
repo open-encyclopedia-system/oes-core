@@ -63,4 +63,11 @@ CSS Styling for notes in frontend.
   width: 19%;
 }
 
+.search oesnote {
+  display: block;
+  background: none;
+  font-size: 0.8rem;
+  padding: 0.5rem 0 0.5rem 1rem;
+}
+
 /*# sourceMappingURL=note.css.map */
