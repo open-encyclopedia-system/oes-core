@@ -265,6 +265,21 @@ function oes_get_abstract_html(array $args = []): string
 
     $header = isset($args['labels']) ? oes_language_label_html($args['labels']) : '';
 
+    if($args['includeToc'] ?? false) {
+        $header = $oes_post->generate_table_of_contents_header(
+            $header,
+            $args['level'] ?? 2,
+            [
+                'add-to-toc' => $args['add-to-toc'] ?? true,
+                'position' => $args['position'] ?? 2
+            ]);
+    }
+
+    if(!empty($header)) {
+        $default = sprintf('<div class="oes-post-abstract-header">%s</div>', $header);
+        $header = apply_filters('oes/post_abstract_header', $default, $header, $args);
+    }
+
     return $header . '<div class="oes-post-abstract">' . $abstractHTML . '</div>';
 }
 
