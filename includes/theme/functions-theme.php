@@ -289,7 +289,6 @@ function oes_breadcrumbs_html(array $args): string
  */
 function oes_post_terms_html(array $args): string
 {
-    /* check for tags */
     global $oes_post;
 
     $args['taxonomies'] = (isset($args['taxonomies']) ?
@@ -548,4 +547,29 @@ function oes_is_theme_editor(): bool
 {
     return defined( 'REST_REQUEST' ) && REST_REQUEST
             && isset( $_GET['context'] ) && 'edit' === $_GET['context'];
+}
+
+//TODO
+function oes__enqueue_theme_style(string $handler, $prefix = ''): void
+{
+    $prefix = oes__enqueue_theme_normalize_prefix($prefix);
+    wp_enqueue_style($prefix . $handler, get_stylesheet_directory_uri() . '/assets/css/' . $handler. '.css', [], filemtime(get_stylesheet_directory() . '/assets/css/' . $handler . '.css'));
+}
+
+function oes__enqueue_theme_script(string $handler, $prefix = ''): void
+{
+    $prefix = oes__enqueue_theme_normalize_prefix($prefix);
+    $minify = oes_minify();
+    wp_enqueue_script($prefix . $handler, get_stylesheet_directory_uri() . '/assets/js/' . $handler. $minify. '.js', [], filemtime(get_stylesheet_directory() . '/assets/js/' . $handler. $minify. '.js'), true);
+}
+
+function oes__enqueue_theme_normalize_prefix($prefix): string
+{
+    if(!is_string($prefix)){
+        return '';
+    }
+    elseif(empty($prefix)){
+        return strtolower(OES_BASENAME_APPLICATION) . '-';
+    }
+    return $prefix;
 }
