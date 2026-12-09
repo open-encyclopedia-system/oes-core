@@ -9,6 +9,21 @@ namespace OES\Block;
 
 if (!defined('ABSPATH')) exit; // Exit if accessed directly
 
+/**
+ * Register block scripts
+ *
+ * @return void
+ */
+function register_scripts(): void
+{
+    wp_register_script(
+        'oes-blocks',
+        plugins_url('blocks.js', __FILE__),
+        [],
+        OES_CORE_VERSION,
+        true
+    );
+}
 
 /**
  * Register custom block categories for OES.
@@ -115,6 +130,36 @@ function assets(): void
 
     wp_enqueue_style('oes-tables', $baseURL . 'tables.css');
     wp_enqueue_style('oes-lists', $baseURL . 'lists.css');
+}
+
+/**
+ * Add editor assets.
+ *
+ * @return void
+ */
+function editor_assets(): void
+{
+    wp_enqueue_script(
+        'oes-editor-assets',
+        plugins_url('build/index.js', __FILE__),
+        ['wp-blocks', 'wp-element', 'wp-components', 'wp-i18n'],
+        OES_CORE_VERSION,
+        true
+    );
+
+    $postTypes = [];
+
+    foreach (get_post_types(['show_ui' => true], 'objects') as $postType) {
+        $postTypes[] = [
+            'slug'     => $postType->name,
+            'label'    => $postType->labels->name,
+            'viewable' => is_post_type_viewable($postType),
+        ];
+    }
+
+    wp_localize_script('oes-editor-assets', 'oesData', [
+        'postTypes' => $postTypes,
+    ]);
 }
 
 /**
