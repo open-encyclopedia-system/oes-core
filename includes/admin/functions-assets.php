@@ -201,14 +201,14 @@ function oes_register_scripts_and_styles(): void
                 $script['handle'],
                 $script['src'],
                 $script['depends'],
-                $script['ver'],
+                OES_CORE_VERSION,
                 $script['in_footer']);
             wp_enqueue_script($script['handle']);
         }
 
     foreach (($oes_assets['styles'] ?? []) as $style)
         if (!$style['admin']) {
-            wp_register_style($style['handle'], $style['src'], $style['deps'], $style['ver'], $style['media']);
+            wp_register_style($style['handle'], $style['src'], $style['deps'], OES_CORE_VERSION, $style['media']);
             wp_enqueue_style($style['handle']);
         }
 }
@@ -224,12 +224,12 @@ function oes_load_assets(): void
 {
     global $oes_assets;
     foreach (($oes_assets['scripts'] ?? []) as $script) {
-        wp_register_script($script['handle'], $script['src'], $script['depends'], $script['ver'], $script['in_footer']);
+        wp_register_script($script['handle'], $script['src'], $script['depends'], OES_CORE_VERSION, $script['in_footer']);
         wp_enqueue_script($script['handle']);
     }
 
     foreach (($oes_assets['styles'] ?? []) as $style) {
-        wp_register_style($style['handle'], $style['src'], $style['deps'], $style['ver'], $style['media']);
+        wp_register_style($style['handle'], $style['src'], $style['deps'], OES_CORE_VERSION, $style['media']);
         wp_enqueue_style($style['handle']);
     }
 }
@@ -246,7 +246,7 @@ function oes_load_assets_new(string $hook): void
         'oes-dashboard',
                 plugins_url(OES_BASENAME . '/assets/css/dashboard.css'),
         [],
-        '1.0.0'
+        OES_CORE_VERSION
     );
 
 }

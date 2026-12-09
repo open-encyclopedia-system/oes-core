@@ -73,7 +73,9 @@ if (!class_exists(__NAMESPACE__ . '\API_Interface', false)) {
         function enqueue_style(): void
         {
             wp_register_style('oes-' . $this->identifier,
-                plugins_url(OES_BASENAME . '/includes/lod/' . $this->identifier . '/' . $this->identifier . '.css'));
+                plugins_url(OES_BASENAME . '/includes/lod/' . $this->identifier . '/' . $this->identifier . '.css'),
+            [],
+                OES_CORE_VERSION);
             wp_enqueue_style('oes-' . $this->identifier);
         }
 

@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) exit; // Exit if accessed directly
  */
 function lod_admin_scripts(): void
 {
-    wp_register_style('oes-lod', plugins_url(OES_BASENAME . '/includes/lod/assets/lod.css'));
+    wp_register_style('oes-lod', plugins_url(OES_BASENAME . '/includes/lod/assets/lod.css'), [], OES_CORE_VERSION);
     wp_enqueue_style('oes-lod');
 
     wp_enqueue_script(
@@ -24,7 +24,7 @@ function lod_admin_scripts(): void
             'wp-i18n',
             'wp-api-fetch'
         ],
-        '1.0',
+        OES_CORE_VERSION,
         true
     );
     wp_set_script_translations('oes-lod-app', 'oes');
@@ -40,7 +40,7 @@ function lod_scripts(): void
 
     wp_register_script('oes-lod',
         plugins_url(OES_BASENAME . '/includes/lod/assets/lod-frontend' . oes_minify() . '.js'),
-        ['jquery'], false, true);
+        ['jquery'], OES_CORE_VERSION, true);
     wp_localize_script(
         'oes-lod',
         'oesLodAJAX',
@@ -52,7 +52,7 @@ function lod_scripts(): void
     );
     wp_enqueue_script('oes-lod');
 
-    wp_register_style('oes-lod', plugins_url(OES_BASENAME . '/includes/lod/assets/lod-frontend.css'));
+    wp_register_style('oes-lod', plugins_url(OES_BASENAME . '/includes/lod/assets/lod-frontend.css'), [], OES_CORE_VERSION);
     wp_enqueue_style('oes-lod');
 }
 

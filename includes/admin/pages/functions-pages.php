@@ -96,7 +96,7 @@ function add_page_scripts(string $hook): void
         'oes-admin_page',
         plugins_url(OES_BASENAME . $file . 'page' . oes_minify() . '.js'),
         ['jquery'],
-        false,
+        OES_CORE_VERSION,
         true);
     wp_localize_script(
         'oes-admin_page',
@@ -111,7 +111,7 @@ function add_page_scripts(string $hook): void
             'oes-admin_' . $hook,
             plugins_url(OES_BASENAME . $file),
             ['jquery'],
-            false,
+            OES_CORE_VERSION,
             true);
         wp_enqueue_script('oes-admin_' . $hook);
     }
