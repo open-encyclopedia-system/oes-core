@@ -286,7 +286,7 @@ HTML;
             return true;
         }
 
-        if($row['language'] === 'all'){
+        if ($row['language'] === 'all') {
             return true;
         }
 
@@ -307,11 +307,16 @@ HTML;
      */
     protected function render_row(array $row): string
     {
-        if(!$this->check_if_row_is_rendered($row)){
+        if (!$this->check_if_row_is_rendered($row)) {
             return '';
         }
 
         $title = $this->prepare_row_title($row);
+
+        if (($this->options['className'] ?? '') == 'is-style-oes-card') {
+            return $this->render_card_row($row, $title);
+        }
+
         $previewTable = $this->prepare_preview_table($row['data'] ?? []);
         $readMore = ($this->mode === 'search') ? $this->prepare_read_more_link($row['permalink']) : '';
 
@@ -333,7 +338,8 @@ HTML;
      * @param $row
      * @return bool
      */
-    protected function check_if_row_is_rendered($row): bool {
+    protected function check_if_row_is_rendered($row): bool
+    {
         return true;
     }
 
@@ -429,6 +435,9 @@ HTML;
         $additional = $this->prepare_row_additional_parameters($row);
 
         if ($preview) {
+            if(($this->options['className'] ?? '') == 'is-style-oes-static') {
+                return $this->render_static_row($row, $content, $preview, $readMore, $language, $additional);
+            }
             return $this->render_default_row_with_preview($row, $content, $preview, $readMore, $language, $additional);
         }
 
@@ -437,6 +446,206 @@ HTML;
         }
 
         return '';
+    }
+
+    /**
+     * Renders a single result row as a card.
+     *
+     * The card consists of an optional image column and a content column containing the title followed by the
+     * configured content parts.
+     *
+     * @param array<string, mixed> $row Row data. Expected keys: 'id' (int), 'language' (string),
+     *                                    'additional' (string), 'content' (string),
+     *                                    'data' (array<string, array{value-display?: mixed}>).
+     * @param string $title Pre-rendered title HTML.
+     *
+     * @return string The card HTML.
+     */
+    protected function render_card_row(array $row, string $title): string
+    {
+        $postID = (int)($row['id'] ?? 0);
+        $language = $row['language'] ?? 'all';
+        $additional = $this->prepare_row_additional_parameters($row);
+        $heading = $title . ($row['additional'] ?? '') . ($row['content'] ?? '');
+
+        $options = oes_get_post_type($this->object_type);
+        $image = $this->render_card_get_featured_image($row, $options);
+
+        $imageColumn = '';
+        if (!empty($image['url'])) {
+            $imageColumn = sprintf(
+                '<div class="wp-block-column oes-card-image-column">
+                <figure class="wp-block-image">
+                    <img src="%s" alt="%s" />
+                </figure>
+            </div>',
+                esc_url($image['url']),
+                esc_attr($image['alt'] ?? '')
+            );
+        }
+
+        return sprintf(
+            '<div class="wp-block-group oes-post-filter-wrapper oes-post-%1$s oes-post-filter-%2$d" data-post="%2$d" %3$s>
+            <div class="wp-block-group">
+                <div class="wp-block-columns">
+                    %4$s
+                    <div class="wp-block-column oes-card-content-column"%5$s>%6$s%7$s</div>
+                </div>
+            </div>
+        </div>',
+            esc_attr($language),
+            $postID,
+            $additional,
+            $imageColumn,
+            $imageColumn ? ' style="flex-basis:75%"' : '',
+            $heading,
+            $this->render_card_content($row, $options)
+        );
+    }
+
+    /**
+     * Renders the content parts of a card (authors, dates, excerpt).
+     *
+     * @param array<string, mixed> $row     Row data.
+     * @param array<string, mixed> $options Post type configuration, mapping part names to field keys.
+     *
+     * @return string The HTML of all non-empty parts, or an empty string.
+     */
+    protected function render_card_content(array $row, array $options): string
+    {
+        $html = '';
+
+        $parts = $this->render_card_get_content_parts($row, $options);
+        foreach ($parts as $part) {
+            $value = $this->get_card_part_value($part, $options, $row);
+            if (is_string($value) && $value !== '') {
+                $html .= sprintf('<div class="oes-card-content__%s">%s</div>', esc_attr($part), $value);
+            }
+        }
+        return $html;
+    }
+
+    /**
+     * Get the content parts for the card.
+     *
+     * @param array $row
+     * @param array $options
+     * @return string[]
+     */
+    protected function render_card_get_content_parts(array $row, array $options): array
+    {
+        return ['authors', 'pub_date', 'edit_date', 'excerpt'];
+    }
+
+    /**
+     * Returns the featured image of a card row.
+     *
+     * @param array<string, mixed> $row     Row data.
+     * @param array<string, mixed> $options Post type configuration.
+     *
+     * @return array{url?: string, alt?: string} Image data, or an empty array if there is no image.
+     */
+    protected function render_card_get_featured_image(array $row, array $options): array
+    {
+        $image = $this->normalize_card_image(
+            $this->get_card_part_value('featured_image', $options, $row)
+        );
+
+        return $image ?: $this->render_card_get_featured_image_default($row);
+    }
+
+    /**
+     * Normalizes an image value to a url/alt pair.
+     *
+     * @param mixed $image The raw image value.
+     *
+     * @return array{url?: string, alt?: string} Normalized image data, or an empty array if the value is not usable.
+     */
+    protected function normalize_card_image($image): array
+    {
+        if (is_array($image) && !empty($image['url'])) {
+            return ['url' => $image['url'], 'alt' => $image['alt'] ?? ''];
+        }
+
+        if (is_numeric($image)) {
+            $url = wp_get_attachment_image_url((int)$image, 'medium');
+            if ($url) {
+                return [
+                    'url' => $url,
+                    'alt' => (string)get_post_meta((int)$image, '_wp_attachment_image_alt', true),
+                ];
+            }
+        }
+
+        if (is_string($image) && filter_var($image, FILTER_VALIDATE_URL)) {
+            return ['url' => $image, 'alt' => ''];
+        }
+
+        return [];
+    }
+
+    /**
+     * Returns the fallback image used when a row has no featured image.
+     *
+     * @param array<string, mixed> $row Row data.
+     *
+     * @return array{url?: string, alt?: string} Image data, or an empty array for no image (default).
+     */
+    protected function render_card_get_featured_image_default(array $row): array
+    {
+        return [];
+    }
+
+    /**
+     * Resolves the value of a card part from the row.
+     *
+     * The post type configuration maps each part (e.g. 'excerpt') to one or more
+     * field keys. The keys are tried in order. For each key, the row's
+     * 'value-display' is preferred, then the stored field via oes_get_field().
+     * The first non-empty value wins. Non-string keys are ignored.
+     *
+     * @param string               $part    Card part name, e.g. 'featured_image', 'authors', 'excerpt'.
+     * @param array<string, mixed> $options Post type configuration, mapping part names to a field key or list of field keys.
+     * @param array<string, mixed> $row     Row data, see render_card_row().
+     *
+     * @return mixed The first non-empty value (string, array or ID depending on the field), or null if none was found.
+     */
+    protected function get_card_part_value(string $part, array $options, array $row)
+    {
+        $fieldKeys = array_filter((array)($options[$part] ?? []), 'is_string');
+        $postID = $row['id'] ?? null;
+
+        foreach ($fieldKeys as $fieldKey) {
+            $value = $row['data'][$fieldKey]['value-display'] ?? '';
+
+            if (empty($value) && $postID) {
+                $value = oes_get_field($fieldKey, $postID);
+            }
+
+            if (!empty($value)) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    //TODO
+    protected function render_static_row(array $row, string $content, string $preview = '', string $readMore = '', string $language = 'language0', string $additional = ''): string
+    {
+        [$postId, $wrapperClasses, $tableId, $tableClass] = $this->prepare_row_preview_data($row, $language);
+
+        return <<<HTML
+<div class="{$wrapperClasses}" data-post="{$postId}" {$additional}>
+    <div class="wp-block-group">
+        {$content}
+        <div class="{$tableClass}" id="{$tableId}">
+            {$preview}
+            {$readMore}
+        </div>
+    </div>
+</div>
+HTML;
     }
 
     /**
