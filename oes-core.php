@@ -10,7 +10,7 @@
  * Version:           3.1.0
  * Author:            Maren Welterlich-Strobl, Freie Universität Berlin, FUB-IT, Digitale Forschungsinfrastrukturen
  * Author URI:        https://www.fu-berlin.de/
- * Requires at least: 6.5
+ * Requires at least: 6.7
  * Tested up to:      7.1
  * Requires PHP:      8.1
  * License:           GPLv2 or later

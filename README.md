@@ -3,7 +3,7 @@ Building and maintaining online encyclopedias.
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 [![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://github.com/open-encyclopedia-system/oes-core/graphs/commit-activity)
-[![Version Requirement](https://img.shields.io/badge/WordPress-6.5.0+-blue.svg)](https://wordpress.org)
+[![Version Requirement](https://img.shields.io/badge/WordPress-6.7.0+-blue.svg)](https://wordpress.org)
 [![PHP Requirement](https://img.shields.io/badge/PHP-8.1%2B-blue.svg)](https://www.php.net/supported-versions.php)
 [![ACF Requirement](https://img.shields.io/badge/ACF-6.3.4%2B-blue.svg)](https://www.advancedcustomfields.com/)
 [![Topic](https://img.shields.io/badge/Topic-Digital%20Humanities-lightgrey.svg)](https://github.com/topics/digital-humanities)
@@ -15,7 +15,7 @@ Building and maintaining online encyclopedias.
 [![AI-DECLARATION: assist](https://img.shields.io/badge/䷼%20AI--DECLARATION-assist-fef9c3?labelColor=fef9c3)](./AI-DECLARATION.md)
 
 **Tags:** `wordpress-plugin`, `cms`, `php`, `scholarly-publishing`, `publishing`, `digital-humanities`, `social-sciences`
-**Requires at least:** `WordPress 6.5.0`
+**Requires at least:** `WordPress 6.7.0`
 **Tested up to:** `WordPress 7.1.0`
 **Requires PHP:** `8.1 or later`
 **Requires ACF Plugin:** `6.3.4 or later`
@@ -96,7 +96,7 @@ your own application first.
 
 | Component                    | Minimum Version            |
 |------------------------------|----------------------------|
-| WordPress                    | 6.5.0 (tested up to 7.1.0) |
+| WordPress                    | 6.7.0 (tested up to 7.1.4) |
 | PHP                          | 8.1+                       |
 | Advanced Custom Fields (ACF) | 6.3.4+                     |
 
@@ -167,9 +167,8 @@ contact: **info@open-encyclopedia-system.org**
 ## Contributing
 
 We welcome contributions from the academic and technical community. Contributions are currently coordinated
-directly rather than through GitHub pull requests — please reach out first so we can discuss scope and approach:
-
-**info@open-encyclopedia-system.org**
+directly rather than through GitHub pull requests — please reach out first so we can discuss scope and 
+approach: **info@open-encyclopedia-system.org**
 
 ## Credits
 
