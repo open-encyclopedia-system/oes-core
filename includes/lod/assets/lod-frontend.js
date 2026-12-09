@@ -8,13 +8,13 @@ jQuery(".oes-lodlink").on("click", function (event) {
     const boxID = $link.data("box_id");
     const additional = $link.data("additional");
 
-    const $box = jQuery("#oes-lod-box-" + boxID);
+    // All boxes sharing the class that still contains only the spinner
+    const $boxes = jQuery(".oes-lod-box-" + boxID).filter(function () {
+        const $children = jQuery(this).children();
+        return $children.length === 1 && $children.first().is("img.oes-spinner");
+    });
 
-    const onlySpinner =
-        $box.children().length === 1 &&
-        $box.children().first().is("img.oes-spinner");
-
-    if (!onlySpinner) {
+    if (!$boxes.length) {
         return;
     }
 
@@ -25,7 +25,9 @@ jQuery(".oes-lodlink").on("click", function (event) {
         additional: additional,
     };
 
-    jQuery(".oes-spinner").show();
+    // Only the spinners inside the boxes being loaded
+    const $spinners = $boxes.find(".oes-spinner");
+    $spinners.show();
 
     jQuery.ajax({
         type: "POST",
@@ -38,11 +40,13 @@ jQuery(".oes-lodlink").on("click", function (event) {
         }
     }).done(function (data) {
 
-        jQuery(".oes-spinner").hide();
+        $spinners.hide();
 
-        const $target = jQuery("#oes-lod-box-" + data.box_id);
-        if ($target.length) {
-            $target.html(data.html);
-        }
+        jQuery(".oes-lod-box-" + data.box_id).html(data.html);
+
+    }).fail(function (jqXHR, textStatus, errorThrown) {
+
+        $spinners.hide();
+        console.error("OES LOD request failed:", textStatus, errorThrown);
     });
 });
