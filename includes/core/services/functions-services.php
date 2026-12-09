@@ -77,9 +77,14 @@ function oes_application_initialized(): bool
  * Resolve a language key. An empty key falls back to the current global language ($oes_language),
  * then to 'language0'.
  */
-function oes_normalize_language(string $language = ''): string
+function oes_normalize_language(string $language = '', string $default = 'language0'): string
 {
-    return $language !== '' ? $language : (string)($GLOBALS['oes_language'] ?? 'language0');
+    if ($language === '' || $language === 'all') {
+        $globalLanguage = $GLOBALS['oes_language'] ?? '';
+        $language = is_string($globalLanguage) ? $globalLanguage : '';
+    }
+
+    return $language !== '' ? $language : $default;
 }
 
 function oes_get_languages(): array
