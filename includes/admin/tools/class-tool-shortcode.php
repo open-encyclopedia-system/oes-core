@@ -48,7 +48,7 @@ if (!class_exists(__NAMESPACE__ . '\Shortcode', false)) :
         }
 
         /** @inheritdoc */
-        protected function information_html(): string
+        public function information_html(): string
         {
             if (empty($this->selected_option)) {
                 return '';
