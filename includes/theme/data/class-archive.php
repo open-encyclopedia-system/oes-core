@@ -283,6 +283,10 @@ if (!class_exists('OES_Archive', false)) {
             $titleDisplay = oes_get_display_title_archive($post);
             $titleForSorting = oes_get_display_title_sorting($post);
 
+            if($this->skip_post($post, $titleDisplay, $titleForSorting)) {
+                return;
+            }
+
             $alphabetKey = $this->get_key_for_alphabet_filter($titleForSorting);
             $this->add_character($alphabetKey);
 
@@ -342,6 +346,19 @@ if (!class_exists('OES_Archive', false)) {
             }
 
             return $this->filtered_language === $postLanguage;
+        }
+
+        /**
+         * Skip a post in the loop.
+         *
+         * @param WP_Post $post
+         * @param string $title
+         * @param string $sortingTitle
+         * @return bool
+         */
+        protected function skip_post(WP_Post $post, string $title, string $sortingTitle): bool
+        {
+            return false;
         }
 
         /**
@@ -812,6 +829,10 @@ if (!class_exists('OES_Archive', false)) {
             $titleDisplay = oes_get_display_title_archive($term);
             $titleForSorting = oes_get_display_title_sorting($term);
 
+            if($this->skip_term($term, $titleDisplay, $titleForSorting)) {
+                return;
+            }
+
             $alphabetKey = $this->get_key_for_alphabet_filter($titleForSorting);
             $this->add_character($alphabetKey);
 
@@ -823,6 +844,19 @@ if (!class_exists('OES_Archive', false)) {
             );
 
             $this->count++;
+        }
+
+        /**
+         * Skip a term in the loop.
+         *
+         * @param WP_Term $term
+         * @param string $title
+         * @param string $sortingTitle
+         * @return bool
+         */
+        protected function skip_term(WP_Term $term, string $title, string $sortingTitle): bool
+        {
+            return false;
         }
 
         /**
