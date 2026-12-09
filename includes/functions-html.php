@@ -431,7 +431,7 @@ function oes_get_featured_post_html($featuredPost = false, array $args = []): st
  */
 function oes_get_image_panel_content(array $image, array $args = []): string
 {
-    if (!$image['ID']) return '';
+    if (!($image['ID'] ?? false)) return '';
     $imageModalData = $args['image_modal'] ?? \OES\Figures\oes_get_modal_image_data($image);
     $imageHTML = $args['image_html'] ?? oes_get_panel_image_HTML($image);
     $modalHTML = $args['modal_html'] ?? oes_get_panel_image_modal_HTML($image, $imageModalData);
@@ -506,7 +506,7 @@ function oes_get_expand_icon_for_modal_toggle_HTML(): string
  */
 function oes_get_panel_image_modal_HTML(array $image, array $imageModalData = []): string
 {
-    if (!$image['ID']) return '';
+    if (!($image['ID'] ?? false)) return '';
     if (empty($imageModalData)) $imageModalData = \OES\Figures\oes_get_modal_image_data($image);
     return oes_get_panel_image_modal_container_HTML(
         $image,
@@ -580,7 +580,7 @@ function oes_get_panel_image_modal_container_HTML(array  $image,
  */
 function oes_get_panel_image_figcaption_HTML(array $image, array $imageModalData = [], bool $active = true): string
 {
-    if (!$image['ID']) return '';
+    if (!($image['ID'] ?? false)) return '';
     if (empty($imageModalData)) $imageModalData = \OES\Figures\oes_get_modal_image_data($image);
 
 
