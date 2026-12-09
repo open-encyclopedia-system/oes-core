@@ -11,6 +11,10 @@
       "type": "string",
       "default": "div"
     },
+    "includeToc": {
+      "type": "boolean",
+      "default": true
+    },
     "labels": {
       "type": "object"
     }

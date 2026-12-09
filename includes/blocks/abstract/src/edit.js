@@ -1,13 +1,13 @@
 import {__} from '@wordpress/i18n';
 import {useBlockProps} from '@wordpress/block-editor';
-import {SelectControl} from '@wordpress/components';
+import {SelectControl, CheckboxControl} from '@wordpress/components';
 import {getDisplayValueFromArray, getLanguageControls} from "../../blocks";
 
 const ALLOWED_TAGS = ['div', 'p', 'span', 'button', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
 export default function Edit({attributes, setAttributes, isSelected}) {
 
-    let {htmlTag, labels} = attributes;
+    let {htmlTag, includeToc, labels} = attributes;
     if (!ALLOWED_TAGS.includes(htmlTag)) htmlTag = 'div';
 
     if (isSelected) {
@@ -37,6 +37,14 @@ export default function Edit({attributes, setAttributes, isSelected}) {
                         onChange={(val) => setAttributes({htmlTag: String(val)})}
                     />
                     <div className="oes-block-subheader">{__('Header', 'oes')}</div>
+                    <CheckboxControl
+                        label={__('Include in Table Of Contents', 'oes')}
+                        help={__('Include the heading in the table of contents.', 'oes')}
+                        checked={includeToc}
+                        onChange={(val) => setAttributes({
+                            includeToc: val
+                        })}
+                    />
                     <div className="oes-block-further-information">{__('You can choose a label ' +
                         'that will be displayed before the abstract. ', 'oes')}</div>
                     {getLanguageControls(labels, setAttributes)}
@@ -51,7 +59,11 @@ export default function Edit({attributes, setAttributes, isSelected}) {
     return (
             <div {...useBlockProps()}>
                 <Tag>
-                    {label}
+                    {label && (
+                        includeToc
+                            ? <h2 className="oes-content-table-header">{label}</h2>
+                            : <div className="oes-post-abstract-header">{label}</div>
+                    )}
                     <div>
                         Lorem ipsum dolor sit amet, consectetur adipiscing elit. Suspendisse eleifend, augue sit amet scelerisque aliquet, neque elit facilisis arcu, at convallis sem ligula eget felis. Cras fermentum massa eget tortor tincidunt, vel euismod lacus varius. Maecenas et massa non nibh molestie pellentesque vitae eu nulla. Nunc aliquam lorem sit amet felis ultricies, tincidunt molestie magna consectetur. Nullam quis pharetra diam. Duis in ipsum ligula. Sed a sem nisl. Sed sit amet eros auctor felis vestibulum consectetur.
                     </div>
