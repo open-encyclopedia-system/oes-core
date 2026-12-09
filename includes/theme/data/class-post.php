@@ -16,6 +16,8 @@ if (!class_exists('OES_Post', false)) {
      */
     class OES_Post extends OES_Object
     {
+        /* @oesLegacy Methods for classic themes live in this trait. */
+        use OES_Post_Classic_Behavior;
 
         /** @var false|string $post_type The post type. */
         public $post_type = '';
@@ -50,45 +52,25 @@ if (!class_exists('OES_Post', false)) {
             $this->set_title();
             $this->set_schema_type();
             $this->set_version_information();
+            $this->set_part_of_index_pages();
 
-            $indexPages = oes_get_index_pages();
+            $this->theme_labels = array_merge(oes_get_theme_labels(), oes_get_post_type_param($this->post_type, 'theme_labels', []));
 
-            /* check if post is part of the index */
-            foreach ($indexPages as $indexPageKey => $indexPage) {
-                if (in_array($this->post_type, $indexPage['objects'] ?? [])) {
-                    $this->part_of_index_pages[] = $indexPageKey;
-                }
-            }
-
-            $this->theme_labels = array_merge(oes_get_theme_labels(), oes_get_post_type_param($this->object_ID, 'theme_labels', []));
-
-            /* set post field data */
             $this->set_fields();
             $this->set_data();
             $this->additional_archive_data = $this->set_additional_archive_data();
         }
 
-
         /** @inheritdoc */
         public function get_language(): string
         {
-            global $oes_language;
-
             if (!oes_has_multiple_languages() || empty($this->post_type)) {
                 return 'language0';
             }
 
-            /* check if language is defined by schema */
             $language = oes_get_post_language($this->object_ID, $this->post_type);
-
-            /* if called in admin set global language */
-            if (empty($language) && empty($oes_language)) $language = 'language0';
-
-            $languageString = (empty($language) || $language === 'all') ? $oes_language : $language;
-
-            return is_string($languageString) ? $languageString : 'language0';
+            return oes_normalize_language($language);
         }
-
 
         /**
          * Set the OES type for the object.
@@ -101,117 +83,181 @@ if (!class_exists('OES_Post', false)) {
             $this->schema = oes_get_post_type_param($this->post_type, 'schema', 'Thing');
         }
 
-
         /** @inheritdoc */
         public function set_object_id(int $objectID): void
         {
             $this->object_ID = (false === get_post_status($objectID)) ? get_the_ID() : $objectID;
         }
 
-
         /**
          * Set version information of this post.
          */
-        public function set_version_information()
+        public function set_version_information(): void
         {
-            /* check for current version and existing translation */
-            if ($this->object_ID) {
-
-                /* set parent */
-                $this->parent_ID = oes_get_parent_id($this->object_ID);
-                if ($this->parent_ID) {
-
-                    /* check for current version */
-                    if ($currentVersion = get_current_version_id($this->parent_ID))
-                        $this->current_version = $currentVersion;
-
-                    /* check if translation exists */
-                    if ($translationParent = get_translation_id($this->parent_ID)) {
-                        if ($currentVersion = get_current_version_id($translationParent)) {
-                            $this->translations[] = [
-                                'id' => $currentVersion,
-                                'language' => oes_get_post_language($currentVersion) ?:
-                                    oes_get_post_language($translationParent)
-                            ];
-                        }
-                    }
-                } elseif ($translationField =
-                    oes_get_field('field_' . $this->post_type . '__translations', $this->object_ID)) {
-                    if (is_array($translationField))
-                        foreach ($translationField as $singlePost)
-                            $this->translations[] = [
-                                'id' => $singlePost->ID ?? $singlePost,
-                                'language' => oes_get_post_language($singlePost->ID ?? $singlePost)
-                            ];
-                }
+            if(!$this->object_ID){
+                return;
             }
-        }
 
+            $this->parent_ID = oes_get_parent_id($this->object_ID);
 
-        /**
-         * Set fields for post, containing field information.
-         */
-        public function set_fields()
-        {
-            $fields = [];
-            if (!$this->skip_single_processing) {
-                $fields = oes_get_post_type_param($this->post_type, 'field_options');
+            if ($this->parent_ID) {
+                $this->set_version_data_from_parent($this->parent_ID);
             } else {
-                foreach (oes_get_post_type_param($this->post_type, 'archive') as $fieldKey) {
-                    $fields[$fieldKey] = oes_get_post_type_field_config($this->post_type, $fieldKey);
-                }
+                $this->set_translations_from_field();
             }
-
-            foreach ($fields as $fieldKey => $field) $this->set_single_field($fieldKey, $field);
         }
 
+        /**
+         * Resolves the current version and the translated version for a version object.
+         *
+         * @param int $parentID The ID of the parent post.
+         * @return void
+         */
+        private function set_version_data_from_parent(int $parentID): void
+        {
+            $currentVersion = get_current_version_id($parentID);
+            if ($currentVersion) {
+                $this->current_version = $currentVersion;
+            }
+
+            $translationParent = get_translation_id($parentID);
+            if (!$translationParent) {
+                return;
+            }
+
+            $translationVersion = get_current_version_id($translationParent);
+            if (!$translationVersion) {
+                return;
+            }
+
+            $this->add_translation(
+                $translationVersion,
+                oes_get_post_language($translationVersion) ?: oes_get_post_language($translationParent)
+            );
+        }
 
         /**
-         * Set single field for post, containing field information.
+         * Reads the translations of a parent object from its translations field.
          *
-         * @param string $key The field key.
-         * @param array $field The additional field information. Valid parameters are e.g.:
-         *  'indicator'  The field indicator (to shorten call etc.)
-         *  'label'      The field label
+         * @return void
          */
-        public function set_single_field(string $key, array $field = [])
+        private function set_translations_from_field(): void
         {
-            /* Set key as field indicator if field indicator is missing*/
+            $field = oes_get_field('field_' . $this->post_type . '__translations', $this->object_ID);
+            if (!is_array($field)) {
+                return;
+            }
+
+            foreach ($field as $post) {
+                $id = $post instanceof \WP_Post ? $post->ID : $post;
+                if (!$id) {
+                    continue;
+                }
+
+                $this->add_translation((int)$id, oes_get_post_language($id));
+            }
+        }
+
+        /**
+         * Appends a translation entry.
+         *
+         * @param int         $id       The post ID of the translation.
+         * @param string|bool $language The language of the translation, or false if it could not be determined.
+         * @return void
+         */
+        private function add_translation(int $id, $language): void
+        {
+            $this->translations[] = [
+                'id'       => $id,
+                'language' => $language,
+            ];
+        }
+
+        /**
+         * Sets the field information of this post.
+         *
+         * @return void
+         */
+        public function set_fields(): void
+        {
+            foreach ($this->get_field_definitions() as $fieldKey => $field) {
+                $this->set_single_field($fieldKey, $field);
+            }
+        }
+
+        /**
+         * Collects the field definitions to process for this post type.
+         *
+         * @return array<string, array> Field definitions keyed by field key.
+         */
+        private function get_field_definitions(): array
+        {
+            if (!$this->skip_single_processing) {
+                return (array)oes_get_post_type_param($this->post_type, 'field_options');
+            }
+
+            $fields = [];
+            foreach ((array)oes_get_post_type_param($this->post_type, 'archive') as $fieldKey) {
+                $fields[$fieldKey] = oes_get_post_type_field_config($this->post_type, $fieldKey);
+            }
+
+            return $fields;
+        }
+
+        /**
+         * Sets a single field of this post, containing field information.
+         *
+         * @param string $key   The field key.
+         * @param array  $field Additional field information. Valid parameters are e.g.:
+         *                      'indicator'          The field indicator (short name used for access).
+         *                      'label'              The field label.
+         *                      'language_dependent' Whether a language-specific field variant may exist.
+         * @return void
+         */
+        public function set_single_field(string $key, array $field = []): void
+        {
             $fieldIndicator = $field['indicator'] ?? $key;
 
-            /* replace key if language label exists */
-            global $oes_language;
-            if ($oes_language !== 'language0' &&
-                isset($field['language_dependent']) && $field['language_dependent'] &&
-                oes_get_field($key . '_' . $oes_language, $this->object_ID))
-                $key = $key . '_' . $oes_language;
+            $key = $this->resolve_language_field_key($key, $field);
 
-            /* get field object */
-            if ($fieldObject = oes_get_field_object($key, $this->object_ID)) {
-
-                /* Set key as label if label is missing */
-                $label = $this->get_field_label($key);
-
-                /* check for relationships */
-                $relationships = false;
-                if ($fieldObject['type'] === 'relationship') $relationships = $fieldObject['post_type'] ?? false;
-
-                /* prepare further options */
-                $furtherOptions = [];
-                foreach ($field as $optionKey => $option)
-                    if ($optionKey !== 'label') $furtherOptions[$optionKey] = $option;
-
-                /* add to theme parameter */
-                $this->fields[$fieldIndicator] = [
-                    'key' => $key,
-                    'label' => $label,
-                    'type' => $fieldObject['type'] ?? false,
-                    'further_options' => $furtherOptions,
-                    'relationships' => $relationships
-                ];
+            $fieldObject = oes_get_field_object($key, $this->object_ID);
+            if (!$fieldObject) {
+                return;
             }
+
+            $type = $fieldObject['type'] ?? false;
+
+            $this->fields[$fieldIndicator] = [
+                'key'             => $key,
+                'label'           => $this->get_field_label($key),
+                'type'            => $type,
+                'further_options' => array_diff_key($field, ['label' => true]),
+                'relationships'   => $type === 'relationship' ? ($fieldObject['post_type'] ?? false) : false,
+            ];
         }
 
+        /**
+         * Returns the language-specific field key if one is configured and has a value.
+         *
+         * @param string $key   The base field key.
+         * @param array  $field The field configuration.
+         * @return string The language-specific key (e.g. 'title_language1') or the original key.
+         */
+        private function resolve_language_field_key(string $key, array $field): string
+        {
+            if (empty($field['language_dependent'])) {
+                return $key;
+            }
+
+            $language = oes_normalize_language();
+            if ($language === 'language0') {
+                return $key;
+            }
+
+            $languageKey = $key . '_' . $language;
+
+            return oes_get_field($languageKey, $this->object_ID) ? $languageKey : $key;
+        }
 
         /**
          * Check if field value is not empty.
@@ -223,7 +269,6 @@ if (!class_exists('OES_Post', false)) {
         {
             return (isset($this->fields[$fieldKey]['value']) && !empty($this->fields[$fieldKey]['value']));
         }
-
 
         /**
          * Get field label in specific language. Default is the post language.
@@ -237,7 +282,6 @@ if (!class_exists('OES_Post', false)) {
             return oes_get_post_type_field_label($this->post_type, $fieldKey, $language);
         }
 
-
         /**
          * Check if post should be excluded from e.g. archive list view. Per default posts are excluded that are
          * version controlled and are not the current version.
@@ -249,25 +293,35 @@ if (!class_exists('OES_Post', false)) {
             return $this->current_version && $this->object_ID != $this->current_version;
         }
 
+        /**
+         * Sets the display data of this post.
+         *
+         * @return void
+         */
+        public function set_data(): void
+        {
+            $this->set_field_display_values();
+
+            foreach ((array)oes_get_post_type_param($this->post_type, 'archive') as $fieldKey) {
+                $this->add_archive_data($fieldKey);
+            }
+        }
 
         /**
-         * Set field data by retrieving field value.
+         * Merges the display value of each field into its field information.
+         *
+         * @return void
          */
-        public function set_data()
+        private function set_field_display_values(): void
         {
-            /* loop through all fields */
-            if (!empty($this->fields))
-                foreach ($this->fields as $fieldKey => $field) {
+            foreach ($this->fields as $fieldIndicator => $field) {
+                $valueForDisplay = oes_get_field_display_value_array(
+                    $field['key'],
+                    $this->object_ID,
+                    ['list-class' => 'oes-field-value-list']
+                );
 
-                    /* get value to be displayed */
-                    $valueForDisplay = oes_get_field_display_value_array($field['key'],
-                        $this->object_ID,
-                        ['list-class' => 'oes-field-value-list']);
-                    $this->fields[$fieldKey] = array_merge($this->fields[$fieldKey], $valueForDisplay);
-                }
-
-            foreach (oes_get_post_type_param($this->post_type, 'archive') as $fieldKey) {
-                $this->add_archive_data($fieldKey);
+                $this->fields[$fieldIndicator] = array_merge($field, (array)$valueForDisplay);
             }
         }
 
@@ -295,7 +349,6 @@ if (!class_exists('OES_Post', false)) {
             return false;
         }
 
-
         /**
          * Get archive data for this post. Archive data should have the syntax ['label', 'value'].
          */
@@ -303,7 +356,6 @@ if (!class_exists('OES_Post', false)) {
         {
             return $this->archive_data;
         }
-
 
         /**
          * Get content for featured post block. Default is title and excerpt.
@@ -317,240 +369,6 @@ if (!class_exists('OES_Post', false)) {
                 $args['title'] :
                 ($this->title .
                     '<div class="oes-featured-post-excerpt">' . get_the_excerpt($this->object_ID) . '</div>');
-        }
-
-
-        /** @inheritdoc */
-        public function prepare_html_main_classic(array $args = []): array
-        {
-            /* prepare title */
-            $title = '';
-            if (!$this->has_theme_subtitle) $title = '<div class="oes-sub-subheader-container">' .
-                '<div class="oes-sub-subheader"><h1 class="oes-single-title">' . $this->title . '</h1></div>' .
-                '</div>';
-
-            $contentArray = [
-                '010_title' => $title,
-                '200_content' => $args['content'] ?? ''
-            ];
-
-            /* differentiate schema type */
-            return match ($this->type) {
-                'single-article' => $this->prepare_html_main_classic_article($args, $contentArray),
-                'single-index' => $this->prepare_html_main_classic_index($args, $contentArray),
-                'single-contributor' => $this->prepare_html_main_classic_contributor($args, $contentArray),
-                default => $this->prepare_html_main_classic_other($args, $contentArray),
-            };
-        }
-
-
-        /**
-         * Prepare a post of type 'single-article' for the display with a classic theme.
-         *
-         * @param array $args Additional argument.
-         * @param array $contentArray The current content array.
-         * @return array Return the modified content array.
-         */
-        public function prepare_html_main_classic_article(array $args, array $contentArray): array
-        {
-            $contentArray['091_cover'] = '<div class="oes-cover-info">' .
-                oes_get_author_byline_html($args) .
-                oes_get_version_info_html([
-                    'pub_date' => $args['pub_date'] ?? true,
-                    'edit_date' => $args['edit_date'] ?? true]) .
-                oes_get_translation_link_html($args) .
-                '</div>';
-
-            $contentArray['100_toc'] = (!isset($args['skip-toc']) || !$args['skip-toc']);
-
-            $contentArray['300_notes'] = $this->get_html_notes(array_merge($args, ['position' => 300]));
-
-            $contentArray['350_literature'] = oes_get_literature_html(array_merge($args, ['position' => 350]));
-
-            $contentArray['400_citation'] = oes_get_citation_html(array_merge($args, ['position' => 400]));
-
-            $contentArray['500_metadata'] = $this->get_html_metadata_div(
-                $this->get_html_metadata_table_string($args),
-                [
-                    'position' => 500,
-                    'display-header' =>
-                        $this->get_classic_metadata_header('single__toc__header_metadata', 'Metadata')
-                ]);
-
-            return $contentArray;
-        }
-
-
-        /**
-         * Prepare a post of type 'single-index' for the display with a classic theme.
-         *
-         * @param array $args Additional argument.
-         * @param array $contentArray The current content array.
-         * @return array Return the modified content array.
-         */
-        public function prepare_html_main_classic_index(array $args, array $contentArray): array
-        {
-            $contentArray['500_metadata'] = $this->get_html_metadata_div(
-                $this->get_html_metadata_table_string($args),
-                ['display-header' => $this->get_classic_metadata_header()]);
-
-            if (!empty($this->part_of_index_pages)) {
-                global $oes_language;
-                $contentArray['600_index'] = '<div class="oes-index-connections">' .
-                    oes_get_index_html([
-                        'language' => $oes_language,
-                        'display-header' => $this->get_theme_label('single__toc__index')]) .
-                    '</div>';
-            }
-
-            return $contentArray;
-        }
-
-
-        /**
-         * Prepare a post of type 'single-contributor' for the display with a classic theme.
-         *
-         * @param array $args Additional argument.
-         * @param array $contentArray The current content array.
-         * @return array Return the modified content array.
-         */
-        public function prepare_html_main_classic_contributor(array $args, array $contentArray): array
-        {
-            $contentArray['400_vita'] = oes_get_author_vita_html($args);
-
-            $contentArray['500_metadata'] = $this->get_html_metadata_div(
-                $this->get_html_metadata_table_string($args),
-                ['display-header' => $this->get_classic_metadata_header()]);
-
-            if (!empty($this->part_of_index_pages)) {
-                global $oes_language;
-                if (oes_has_multiple_languages()) {
-
-                    /* first current language */
-                    $i = 0;
-                    $contentArray['600_index_' . $i] = '<div class="oes-index-connections">' .
-                        oes_get_index_html([
-                            'display-header' => $this->get_theme_label('single__toc__index_contributor'),
-                            'language' => $oes_language]) .
-                        '</div>';
-
-                    /* then the other */
-                    foreach (oes_get_languages() as $languageKey => $languageData)
-                        if ($languageKey !== $oes_language) {
-                            $label = $this->get_theme_label('single__toc__index_language_header');
-                            $contentArray['600_index_' . ++$i] =
-                                '<div class="oes-index-connections">' .
-                                (empty($label) ?
-                                    '' :
-                                    '<div class="oes-index-language-dependent"><h2>' . $label . '</h2></div>') .
-                                oes_get_index_html([
-                                    'display-header' => $this->get_theme_label('single__toc__index_contributor'),
-                                    'language' => $languageKey]) .
-                                '</div>';
-                        }
-                } else
-                    $contentArray['600_index'] = '<div class="oes-index-connections">' .
-                        oes_get_index_html(
-                            ['display-header' => $this->get_theme_label('single__toc__index')]) .
-                        '</div>';
-            }
-
-            return $contentArray;
-        }
-
-
-        /**
-         * Prepare a post of type 'other' or none for the display with a classic theme.
-         *
-         * @param array $args Additional argument.
-         * @param array $contentArray The current content array.
-         * @return array Return the modified content array.
-         */
-        public function prepare_html_main_classic_other(array $args, array $contentArray): array
-        {
-            $contentArray['500_metadata'] = $this->get_html_metadata_div(
-                $this->get_html_metadata_table_string($args),
-                ['display-header' =>
-                    $this->get_classic_metadata_header('single__toc__header_metadata', 'Metadata')]);
-
-            $contentArray['600_index'] = (!empty($this->part_of_index_pages) ?
-                $this->get_index_connections('', '', $args) :
-                '');
-
-            return $contentArray;
-        }
-
-
-        /**
-         * Get the metadata header for the classic theme.
-         *
-         * @param string $label The theme label key.
-         * @param string $string The header string.
-         * @return false|string Return header as string or false.
-         */
-        public function get_classic_metadata_header(string $label = '', string $string = '')
-        {
-            if (!empty($label)) return $this->get_theme_label($label, $string);
-            elseif (!empty($string)) return $string;
-            else return false;
-        }
-
-
-        /** @inheritdoc */
-        public function get_html_sub_header(array $args = []): string
-        {
-            return '<div class="oes-sub-subheader-container">' .
-                '<div class="oes-sub-subheader">' .
-                '<h1 class="oes-single-title">' . $this->get_title() . '</h1>' .
-                (method_exists($this, 'get_sub_line') ? $this->get_sub_line() : '') .
-                '</div>' .
-                '</div>';
-        }
-
-
-        /**
-         * Get cover info (e.g. as sub line).
-         *
-         * @return string The cover info.
-         */
-        public function get_cover_info_HTML(array $args = []): string
-        {
-            $returnString = '';
-
-            /* get parameters from schema */
-            $postTypeData = oes_get_post_type($this->post_type);
-            foreach (['authors', 'pub_date', 'edit_date'] as $param)
-                if (isset($args[$param]) && is_bool($args[$param])) {
-                    if ($args[$param] && !empty($postTypeData[$param])) $args[$param] = $postTypeData[$param];
-                    else unset($args[$param]);
-                }
-
-            if (isset($args['authors'])) {
-
-                $authorArgs = false;
-                if (is_string($args['authors'])) {
-                    $authorArgs = ['authors' => [$args['authors']]];
-                } elseif (is_array($args['authors'])) {
-                    $authorArgs = ['authors' => $args['authors']];
-                }
-
-                if (is_array($authorArgs)) {
-                    $returnString = $this->get_author_info($authorArgs);
-                }
-            }
-
-            if (isset($args['pub_date']) || isset($args['edit_date'])) {
-                if (isset($args['version']) && !$args['version']) $args['version-parameter']['skip-version'] = true;
-                $returnString .= $this->get_version_info(
-                    $args['pub_date'] ?? '',
-                    $args['edit_date'] ?? '',
-                    $args['version-parameter'] ?? []);
-            }
-
-            if (isset($args['translation']) && $args['translation'])
-                $returnString .= $this->get_translation_info($args['translation-info'] ?? []);
-
-            return empty($returnString) ? '' : '<div class="oes-cover-info">' . $returnString . '</div>';
         }
 
         /**
@@ -619,7 +437,6 @@ if (!class_exists('OES_Post', false)) {
                     $authorsArray[] = $authorList;
                 }
             }
-
 
             if (empty($authorsArray)) {
                 return '';
@@ -753,12 +570,12 @@ if (!class_exists('OES_Post', false)) {
             array  $args = []): string
         {
 
-            /* prepare information for display */
             $furtherInformation = $this->collect_version_info($publicationDateFieldKey, $editDateFieldKey, $args);
 
-            if (empty($furtherInformation)) return '';
+            if (empty($furtherInformation)) {
+                return '';
+            }
 
-            /* return version information */
             switch ($args['style'] ?? 'default') {
 
                 case 'is-style-table':
@@ -791,154 +608,138 @@ if (!class_exists('OES_Post', false)) {
             return '<div class="oes-version-info">' . $versionInfoContent . '</div>';
         }
 
-
         /**
-         * Prepare version info (e.g. for cover info).
+         * Prepares the version info (e.g. for the cover info).
          *
-         * @param string $publicationDateFieldKey The publication field key.
-         * @param string $editDateFieldKey The edit date field key.
-         * @param array $args Additional information. Valid arguments are:
-         *  'version-field' :   Field key for version field.
-         *  'date-locale'   :   Date locale for date display via IntlDateFormatter. Default is 'en_BE'.
-         *  'date-type'     :   Date type for date display. Default is 1.
-         *  'time-type'     :   Time type for date display. Default is -1.
-         *  'style'         :   List style.
-         * @return array
+         * @param string $publicationDateFieldKey The publication date field key.
+         * @param string $editDateFieldKey        The edit date field key.
+         * @param array  $args                    Additional information. Valid arguments are:
+         *  'version-field' : Field key of the version field (default 'field_oes_post_version').
+         *  'date-locale'   : Date locale for IntlDateFormatter (default: locale of the language, else 'en_BE').
+         *  'date-type'     : Date type for date display (default -1).
+         *  'time-type'     : Time type for date display (default -1).
+         *  'skip-version'  : If set (any value, even false), the version is not collected.
+         * @return array<string, array{label: string, value-display: string}> The info rows, keyed by field key.
          */
-        function collect_version_info(
+        public function collect_version_info(
             string $publicationDateFieldKey = '',
             string $editDateFieldKey = '',
             array  $args = []): array
         {
             $dateLocale = $args['date-locale'] ?? oes_get_language_param('', 'locale', 'en_BE');
-            $versionFieldKey = $args['version-field'] ?? 'field_oes_post_version';
             $dateType = $args['date-type'] ?? -1;
             $timeType = $args['time-type'] ?? -1;
+            $versionFieldKey = $args['version-field'] ?? 'field_oes_post_version';
 
-
-            /* prepare information for display */
             $info = [];
 
-            /* prepare version list */
             if (!isset($args['skip-version']) && $this->check_if_field_not_empty($versionFieldKey)) {
-
-                /* get all version */
-                $label = $this->get_field_label($versionFieldKey) . ' ';
-
-                /* check if there are more versions */
-                if ($this->parent_ID) {
-
-                    /* get all versions connected to the parent post */
-                    $allVersions = $this->get_all_versions(['publish']);
-
-                    /* add each version to the version dropdown */
-                    if (!empty($allVersions)) {
-
-                        /* check if classic theme */
-                        if (!$this->block_theme) {
-
-                            /* prepare selection values */
-                            $selectLabels = '';
-                            foreach ($allVersions as $version)
-                                $selectLabels .= sprintf('<li><a href="%s">%s</a></li>',
-                                    $version['permalink'],
-                                    $label . ' ' . $version['version']
-                                );
-
-                            $label = sprintf('<span class="oes-toggle-down oes-versions-toggle">' .
-                                '<a href="#oes-versions-list" data-toggle="collapse" aria-expanded="false">%s</a>' .
-                                '<ul id="oes-versions-list" class="collapse">%s</ul></span>',
-                                $this->get_field_label($versionFieldKey) . ' ' .
-                                $this->fields[$versionFieldKey]['value-display'],
-                                $selectLabels
-                            );
-                        } else {
-
-                            /* prepare selection values */
-                            $selectLabels = [];
-                            foreach ($allVersions as $version)
-                                $selectLabels[] = sprintf('<a href="%s">%s</a>',
-                                    $version['permalink'],
-                                    $label . ' ' . $version['version']
-                                );
-
-
-                            /**
-                             * Filters the separator for the version information of an article post.
-                             *
-                             * @param string $separator Default separator is '|'.
-                             */
-                            $separator = apply_filters('oes/post_get_version_info_separator', '|');
-
-
-                            $label = \OES\Popup\get_single_html(
-                                'oes-version-list',
-                                $this->get_field_label($versionFieldKey) . ' ' .
-                                $this->fields[$versionFieldKey]['value-display'],
-                                implode($separator, $selectLabels)
-                            );
-                        }
-                    } else $label .= ' ' . $this->fields[$versionFieldKey]['value-display'];
-                }
-
-
-                /* add information for second line */
                 $info[$versionFieldKey] = [
-                    'label' => $label,
+                    'label'         => $this->get_version_label($versionFieldKey),
                     'value-display' => ''
                 ];
             }
 
-            /* prepare publication date */
-            /* get the latest change date and add information for second line, if empty check for publication date */
-            $publishedDate = false;
+            $publishedDate = '';
             if ($this->check_if_field_not_empty($publicationDateFieldKey)) {
-
-                if ($dateValue = $this->fields[$publicationDateFieldKey]['value'])
-                    $publishedDate = empty($dateValue) ?
-                        '' :
-                        oes_convert_date_to_formatted_string($dateValue, $dateLocale, $dateType, $timeType);
+                $publishedDate = $this->format_date_field($publicationDateFieldKey, $dateLocale, $dateType, $timeType);
 
                 $info[$publicationDateFieldKey] = [
-                    'label' => $this->get_field_label($publicationDateFieldKey),
+                    'label'         => $this->get_field_label($publicationDateFieldKey),
                     'value-display' => $publishedDate
                 ];
             }
 
             if ($this->check_if_field_not_empty($editDateFieldKey)) {
+                $editedDate = $this->format_date_field($editDateFieldKey, $dateLocale, $dateType, $timeType);
 
-                $editedDate = false;
-                if ($dateValue = $this->fields[$editDateFieldKey]['value'])
-                    $editedDate = empty($dateValue) ?
-                        '' :
-                        oes_convert_date_to_formatted_string($dateValue, $dateLocale, $dateType, $timeType);
-
-                if ($editedDate && $editedDate !== $publishedDate)
+                if ($editedDate !== '' && $editedDate !== $publishedDate) {
                     $info[$editDateFieldKey] = [
-                        'label' => $this->get_field_label($editDateFieldKey),
+                        'label'         => $this->get_field_label($editDateFieldKey),
                         'value-display' => $editedDate
                     ];
+                }
             }
 
             return $info;
         }
 
+        /**
+         * Gets the label of the version row. If the post is a version with other published
+         * versions, the label contains a selector to switch between them.
+         *
+         * @param string $versionFieldKey The version field key.
+         * @return string The label HTML.
+         */
+        private function get_version_label(string $versionFieldKey): string
+        {
+            $fieldLabel = $this->get_field_label($versionFieldKey);
+
+            if (!$this->parent_ID) {
+                return $fieldLabel;
+            }
+
+            $currentValue = $this->fields[$versionFieldKey]['value-display'] ?? '';
+            $allVersions = $this->get_all_versions(['publish']);
+
+            if (empty($allVersions)) {
+                return $fieldLabel . '  ' . $currentValue;
+            }
+
+            if (!$this->block_theme) {
+                return $this->get_version_selector_label_classic($allVersions, $fieldLabel . ' ', $versionFieldKey);
+            }
+
+            $links = [];
+            foreach ($allVersions as $version) {
+                $links[] = sprintf('<a href="%s">%s</a>',
+                    esc_url($version['permalink']),
+                    $fieldLabel . ' ' . $version['version']
+                );
+            }
+
+            $separator = apply_filters('oes/post_get_version_info_separator', '|');
+
+            return \OES\Popup\get_single_html(
+                'oes-version-list',
+                $fieldLabel . ' ' . $currentValue,
+                implode($separator, $links)
+            );
+        }
+
+        /**
+         * Gets the formatted date of a date field.
+         *
+         * @param string $fieldKey The field key (a key of $this->fields).
+         * @param string $locale   The date locale.
+         * @param int    $dateType The IntlDateFormatter date type.
+         * @param int    $timeType The IntlDateFormatter time type.
+         * @return string The formatted date, or an empty string if the field has no value.
+         */
+        private function format_date_field(string $fieldKey, string $locale, int $dateType, int $timeType): string
+        {
+            $value = $this->fields[$fieldKey]['value'] ?? '';
+
+            return empty($value)
+                ? ''
+                : (string)oes_convert_date_to_formatted_string($value, $locale, $dateType, $timeType);
+        }
 
         /**
          * Get translation info (e.g. for cover info).
          *
-         * @param array $args Additional parameter. Valid arguments are:
-         *  'label' :   The version label. Default is 'Version '.
+         * @param array $args Additional parameter.
          * @return string The translation info.
          */
         public function get_translation_info(array $args = []): string
         {
-            if (empty($this->translations)) return '';
+            if (empty($this->translations)) {
+                return '';
+            }
 
-            /* prepare translations */
             global $oes_language;
             $links = [];
-            foreach ($this->translations as $translation)
+            foreach ($this->translations as $translation) {
                 if (($translation['id'] ?? false) && ($translation['language'] != $oes_language)) {
                     $languageLabel = oes_get_language_param($translation['language'], 'label');
                     $links[] = '<a class="oes-translation-info" href="' .
@@ -947,7 +748,11 @@ if (!class_exists('OES_Post', false)) {
                         (empty($languageLabel) ? '' : '<span>' . $languageLabel . '</span>') .
                         '</a>';
                 }
-            if (empty($links)) return '';
+            }
+
+            if (empty($links)) {
+                return '';
+            }
 
             return '<div class="oes-translation-link">' .
                 $this->get_label($args['labels'] ?? [], 'single__sub_line__translation') .
@@ -957,88 +762,109 @@ if (!class_exists('OES_Post', false)) {
 
 
         /**
-         * Get html representation of citation field.
+         * Gets the HTML representation of the citation field.
          *
-         * @parm array $args Additional arguments.
-         * @return string Return html representation of citation field.
+         * The citation is taken from a field. If that field is empty or contains 'generate',
+         * it is built from the 'pattern' configured for the post type.
+         *
+         * @param array $args Optional parameters:
+         *                    'field'      string The field key (default: 'citation' setting of the post type).
+         *                    'header'     string Header text (default: theme label).
+         *                    'separator'  string Separator used when generating from the pattern.
+         *                    'labels'     array  Labels used to look up the default header.
+         *                    'level'      int    Header level (default 2).
+         *                    'position'   int    Position in the table of contents (default 2).
+         *                    'add-number' bool   Add a number to the header.
+         *                    'add-to-toc' bool   Add the header to the table of contents (default true).
+         * @return string The HTML, or an empty string if there is no citation.
          */
         public function get_citation_html(array $args = []): string
         {
+            $args = array_merge(['field' => '', 'header' => '', 'separator' => ''], $args);
 
-            $args = array_merge([
-                'field' => '',
-                'header' => '',
-                'separator' => ''
-            ], $args);
+            $config = oes_get_post_type_param($this->post_type, 'citation');
+            $fieldKey = $args['field'] ?: $this->get_citation_field_key($config);
 
-            $fieldKey = $args['field'];
-            if (empty($fieldKey)) {
-                $citation = oes_get_post_type_param($this->post_type, 'citation');
-                $citationFieldKey = $citation['field'] ?? $citation;
-                if ($citationFieldKey && $citationFieldKey != 'none')
-                    $fieldKey = $citationFieldKey;
-            }
-
-            /* check if field is set */
             $citation = '';
             if ($fieldKey) {
+                $fieldValue = isset($this->fields[$fieldKey])
+                    ? ($this->fields[$fieldKey]['value-display'] ?? false)
+                    : oes_get_field_display_value($fieldKey, $this->object_ID);
 
-                if (isset($this->fields[$fieldKey])) {
-                    $fieldValue = $this->fields[$fieldKey]['value-display'] ?? false;
-                } else {
-                    $fieldValue = oes_get_field_display_value($fieldKey, $this->object_ID);
+                if ($fieldValue === 'empty') {
+                    return '';
                 }
 
-                if (!empty($fieldValue)) {
-                    if ($fieldValue === 'empty') return '';
-                    elseif ($fieldValue !== 'generate' &&
-                        $fieldValue !== '<p>generate</p>') $citation = $fieldValue;
+                if (!empty($fieldValue) && !in_array($fieldValue, ['generate', '<p>generate</p>'], true)) {
+                    $citation = $fieldValue;
                 }
             }
 
-            /* check for pattern */
-            $patternValue = oes_get_post_type_param($this->post_type, 'citation')['pattern'] ?? [];
+            $pattern = $this->modify_citation_pattern(
+                is_array($config) && is_array($config['pattern'] ?? null) ? $config['pattern'] : []
+            );
 
-            if (!is_array($patternValue)) {
-                $patternValue = [];
+            $needsGeneration = empty($citation) ||
+                (is_string($citation) && trim(strip_tags($citation)) === 'generate');
+
+            if ($needsGeneration && !empty($pattern)) {
+                $citation = calculate_value($pattern, $this->object_ID, $args['separator']);
             }
 
-            $pattern = $this->modify_citation_pattern($patternValue);
-            if ((empty($citation) || trim(strip_tags($citation)) == 'generate') && !empty($pattern))
-                $citation = calculate_value($pattern,
-                    $this->object_ID,
-                    $args['separator']);
-
-            /* modify citation value */
             $citation = $this->modify_citation_value($citation, $pattern);
-
-            /* return early if citation is empty */
-            if (empty($citation)) return '';
-
-            /* add header */
-            $header = '';
-            if (!isset($args['header']) || $args['header'] != 'empty' || !empty($args['header'])) {
-
-                if ($args['header'] && $args['header'] != 'empty') $headerText = $args['header'];
-                else $headerText =
-                    $this->get_label($args['labels'] ?? [], 'single__toc__header_citation');
-
-                if (!empty($headerText))
-                    $header = $this->generate_table_of_contents_header(
-                        $headerText,
-                        $args['level'] ?? 2,
-                        [
-                            'table-header-class' => 'oes-content-table-header' .
-                                (isset($args['add-to-toc']) ? '' : ' oes-exclude-heading-from-toc'),
-                            'position' => $args['position'] ?? 2,
-                            'add-number' => $args['add-number'] ?? false,
-                            'add-to-toc' => $args['add-to-toc'] ?? true
-                        ]);
+            if (empty($citation)) {
+                return '';
             }
 
-            return '<div class="oes-citation">' . $header . '<p>' . $citation . '</p></div>';
+            return '<div class="oes-citation">' .
+                $this->get_citation_header_html($args) .
+                '<p>' . $citation . '</p>' .
+                '</div>';
         }
 
+        /**
+         * Gets the citation field key from the 'citation' setting of the post type.
+         *
+         * The setting is either the field key itself, 'none', or an array with 'field' and 'pattern'.
+         *
+         * @param mixed $config The 'citation' setting.
+         * @return string The field key, or an empty string if none is configured.
+         */
+        private function get_citation_field_key($config): string
+        {
+            $fieldKey = is_array($config) ? ($config['field'] ?? '') : $config;
+
+            return (is_string($fieldKey) && $fieldKey !== 'none') ? $fieldKey : '';
+        }
+
+        /**
+         * Gets the header of the citation.
+         *
+         * @param array $args The arguments of get_citation_html().
+         * @return string The header HTML, or an empty string if there is no header text.
+         */
+        private function get_citation_header_html(array $args): string
+        {
+            $headerText = (!empty($args['header']) && $args['header'] !== 'empty')
+                ? $args['header']
+                : $this->get_label($args['labels'] ?? [], 'single__toc__header_citation');
+
+            if (empty($headerText)) {
+                return '';
+            }
+
+            return $this->generate_table_of_contents_header(
+                $headerText,
+                $args['level'] ?? 2,
+                [
+                    'table-header-class' => 'oes-content-table-header' .
+                        (isset($args['add-to-toc']) ? '' : ' oes-exclude-heading-from-toc'),
+                    'position'   => $args['position'] ?? 2,
+                    'add-number' => $args['add-number'] ?? false,
+                    'add-to-toc' => $args['add-to-toc'] ?? true
+                ]
+            );
+        }
 
         /**
          * Modify the citation pattern.
@@ -1048,8 +874,6 @@ if (!class_exists('OES_Post', false)) {
          */
         public function modify_citation_pattern(array $pattern = []): array
         {
-
-
             /**
              * Filters the citation pattern before calculation the citation value.
              *
@@ -1057,7 +881,6 @@ if (!class_exists('OES_Post', false)) {
              */
             return apply_filters('oes/post_citation_value_pattern_' . $this->post_type, $pattern);
         }
-
 
         /**
          * Modify the citation value.
@@ -1068,8 +891,6 @@ if (!class_exists('OES_Post', false)) {
          */
         public function modify_citation_value(string $citation = '', array $pattern = []): string
         {
-
-
             /**
              * Filters the citation value before displaying.
              *
@@ -1080,54 +901,70 @@ if (!class_exists('OES_Post', false)) {
             return apply_filters('oes/post_citation_value', $citation, $pattern, $this->object_ID);
         }
 
-
         /**
-         * Get repeater field as html representation for e.g. content.
+         * Get repeater field as HTML representation for e.g. content.
          *
          * @param string $fieldKey The repeater field key.
          * @param string $header Optional header.
          * @param array $args Additional arguments.
-         * @return string Return repeater field as html list.
+         * @return string Return repeater field as HTML list.
          */
         public function get_repeater_field_html(
             string $fieldKey = '',
             string $header = 'empty',
             array  $args = []): string
         {
-            /* skip if empty */
-            if (!$this->check_if_field_not_empty($fieldKey)) return '';
+            if (!$this->check_if_field_not_empty($fieldKey)) {
+                return '';
+            }
 
-            /* loop through entries */
-            $list = '';
-            if (!empty($this->fields[$fieldKey]['value']) &&
-                is_array($this->fields[$fieldKey]['value']))
-                foreach ($this->fields[$fieldKey]['value'] ?? [] as $entry) {
-                    if (isset($args['subfield']) && !empty($args['subfield'])) {
-                        $list .= '<li><div class="' . ($args['li-class'] ?? 'oes-custom-indent') . '">' .
-                            oes_get_field($args['subfield'], $entry) .
-                            '</div></li>';
-                    } else {
-                        foreach ($entry as $text)
-                            $list .= '<li><div class="' . ($args['li-class'] ?? 'oes-custom-indent') . '">' .
-                                $text .
-                                '</div></li>';
-                    }
+            $entries = $this->fields[$fieldKey]['value'] ?? null;
+            if (empty($entries) || !is_array($entries)) {
+                return '';
+            }
+
+            $class = $args['li-class'] ?? 'oes-custom-indent';
+            $subfield = $args['subfield'] ?? '';
+
+            $items = '';
+            foreach ($entries as $entry) {
+                $values = $subfield
+                    ? [oes_get_field($subfield, $entry)]
+                    : (array)$entry;
+
+                foreach ($values as $value) {
+                    $items .= $this->get_repeater_list_item($value, $class);
                 }
+            }
 
-            /* skip if empty */
-            if (empty($list)) return '';
+            if ($items === '') {
+                return '';
+            }
+
+            $headerHtml = ($header !== '' && $header !== 'empty')
+                ? $this->generate_table_of_contents_header($header)
+                : '';
 
             return '<div class="oes-repeater-value-as-content">' .
-                (($header && $header != 'empty') ?
-                    $this->generate_table_of_contents_header($header) :
-                    '') .
-                '<ul class="oes-vertical-list">' . $list . '</ul>' .
+                $headerHtml .
+                '<ul class="oes-vertical-list">' . $items . '</ul>' .
                 '</div>';
         }
 
+        /**
+         * Builds one list item of a repeater field.
+         *
+         * @param mixed  $value The value to display (already prepared HTML or text).
+         * @param string $class The class of the div inside the item.
+         * @return string The HTML of the list item.
+         */
+        private function get_repeater_list_item($value, string $class): string
+        {
+            return '<li><div class="' . esc_attr($class) . '">' . $value . '</div></li>';
+        }
 
         /**
-         * Get html representation of end notes for the frontend.
+         * Get HTML representation of end notes for the frontend.
          *
          * @param array $args Table parameter. Valid parameters are:
          *  'display-header'    : The header string. Default is 'End Notes'.
@@ -1135,19 +972,19 @@ if (!class_exists('OES_Post', false)) {
          *  'toc-level'         : If header is added to table of contents, define level. Default is 1.
          *  'add-number'        : Increment last table of contents number and add to header. Default is false.
          *
-         * @return string Return the html table representation of note list.
+         * @return string Return the HTML table representation of note list.
          */
         public function get_html_notes(array $args = []): string
         {
-            /* only execute if notes exist */
             global $oesNotes;
-            if (!isset($oesNotes[$this->object_ID])) return '';
+            if (!isset($oesNotes[$this->object_ID])) {
+                return '';
+            }
 
-            /* get header from options */
             $header = '';
             $notesHeader = ($args['header'] ??
                 $this->get_theme_label('single__toc__header_notes', 'Notes'));
-            if (!empty($notesHeader))
+            if (!empty($notesHeader)) {
                 $header = $this->generate_table_of_contents_header(
                     $notesHeader,
                     $args['level'] ?? 2,
@@ -1157,69 +994,86 @@ if (!class_exists('OES_Post', false)) {
                         'position' => $args['position'] ?? 2,
                         'add-to-toc' => $args['add-to-toc'] ?? true
                     ]);
+            }
 
-            /* add shortcode */
             return \OES\Popup\get_rendered_notes_list([
                 'header' => $header
             ]);
         }
 
-
         /**
-         * Modify field data display value before adding it to the html representation of metadata.
+         * Modifies the display value of a field before it is added to the HTML representation of metadata.
          *
-         * @param array $field The field information.
-         * @param string $loop The loop indicator (for filter).
+         * Applies the 'display_option' of the field (link, GND link, ...) and replaces
+         * the display value of date fields by their label field, if one exists.
          *
-         * @return array Returns the modified field information.
+         * @param array  $field The field information.
+         * @param string $loop  The loop indicator (for filter).
+         * @return array The modified field information.
          */
         public function modify_metadata_value(array $field, string $loop): array
         {
             $field = $this->modify_metadata($field, $loop);
 
-            if (($field['further_options']['display_option'] ?? 'none') !== 'none') {
-                $link = $field['db_value'] ?? $field['value'];
-                if ($field['further_options']['display_prefix'] ?? false)
-                    $link = $field['further_options']['display_prefix'] . $link;
-                switch ($field['further_options']['display_option']) {
+            $field['value-display'] = $this->get_display_option_value($field);
 
-                    case 'is_link':
-                        $field['value-display'] =
-                            '<a href="' . $link . '" target="_blank">' . $field['value-display'] . '</a>';
-                        break;
-
-                    case 'gnd_id':
-                        $field['value-display'] = sprintf('<a href="%s" target="_blank">%s</a>',
-                            'https://d-nb.info/gnd/' . $field['value'],
-                            $field['value']
-                        );
-                        break;
-
-                    case 'gnd_shortcode':
-                        $field['value-display'] = sprintf('<a href="%s" target="_blank">%s</a>%s',
-                            'https://d-nb.info/gnd/' . $field['value'],
-                            'https://d-nb.info/gnd/' . $field['value'],
-                            '[gndlink id="' . $field['value'] . '" label=""]'
-                        );
-                        break;
-
-                    case 'none':
-                    default:
-                        break;
+            if (($field['type'] ?? '') === 'date_picker' && isset($field['key'])) {
+                $dateLabel = $this->fields[$field['key'] . '_label']['value-display'] ?? '';
+                if (!empty($dateLabel)) {
+                    $field['value-display'] = $dateLabel;
                 }
             }
-
-            /* check for date labels */
-            if ($field['type'] === 'date_picker' &&
-                !empty($this->fields[$field['key'] . '_label']['value-display']))
-                $field['value-display'] = $this->fields[$field['key'] . '_label']['value-display'];
 
             return $field;
         }
 
+        /**
+         * Gets the display value of a field after applying its 'display_option'.
+         *
+         * @param array $field The field information.
+         * @return mixed The display value (unchanged if no option applies).
+         */
+        private function get_display_option_value(array $field)
+        {
+            $options = $field['further_options'] ?? [];
+            $displayOption = $options['display_option'] ?? 'none';
+            $display = $field['value-display'] ?? null;
+
+            //@oesDevelopment: for all lod, not only gnd
+            switch ($displayOption) {
+
+                case 'is_link':
+                    $url = ($options['display_prefix'] ?? '') . ($field['db_value'] ?? $field['value'] ?? '');
+                    return $this->get_external_link($url, (string)$display);
+
+                case 'gnd_id':
+                    $gndUrl = 'https://d-nb.info/gnd/' . ($field['value'] ?? '');
+                    return $this->get_external_link($gndUrl, (string)($field['value'] ?? ''));
+
+                case 'gnd_shortcode':
+                    $gndUrl = 'https://d-nb.info/gnd/' . ($field['value'] ?? '');
+                    return $this->get_external_link($gndUrl, $gndUrl) .
+                        '[gndlink id="' . ($field['value'] ?? '') . '" label=""]';
+
+                default:
+                    return $display;
+            }
+        }
 
         /**
-         * Modify field data before adding it to the html representation of metadata.
+         * Builds a link that opens in a new tab.
+         *
+         * @param string $url   The link target.
+         * @param string $label The link text (HTML allowed, as for all display values).
+         * @return string The HTML of the link.
+         */
+        private function get_external_link(string $url, string $label): string
+        {
+            return sprintf('<a href="%s" target="_blank" rel="noopener">%s</a>', esc_url($url), $label);
+        }
+
+        /**
+         * Modify field data before adding it to the HTML representation of metadata.
          *
          * @param array $field The field information.
          * @param string $loop The loop indicator (for filter).
@@ -1231,9 +1085,8 @@ if (!class_exists('OES_Post', false)) {
             return $field;
         }
 
-
         /**
-         * Modify array of field data before adding it to the html representation of metadata.
+         * Modify array of field data before adding it to the HTML representation of metadata.
          *
          * @param array $metaFields An array containing all field information.
          * @return array Return updated metadata array
@@ -1243,118 +1096,181 @@ if (!class_exists('OES_Post', false)) {
             return $metaFields;
         }
 
-
         /**
-         * Get html table representation of metadata.
+         * Get HTML table representation of metadata.
          *
          * @param array $args The table parameter. Valid parameters are:
          *  'displayHeader'  : The header string. Default is 'Metadata'.
-         *  'tableID'        : The css table id. Default is 'metadata'.
-         *  'headerClass'    : The css header class. Default is 'oes-content-table-header'.
+         *  'tableID'        : The CSS table id. Default is 'metadata'.
+         *  'headerClass'    : The CSS header class. Default is 'oes-content-table-header'.
          *
-         * @return string Return the html table representation of metadata.
+         * @return string Return the HTML table representation of metadata.
          */
         public function get_html_metadata(array $args = []): string
         {
-            /* skip if no fields */
-            if (empty($this->fields)) return '';
+            if (empty($this->fields)) {
+                return '';
+            }
 
-            /* get table string */
-            $tableDataString = $this->get_html_metadata_table_string();
-
-            /* return table representation*/
-            return $this->get_html_metadata_div($tableDataString, $args);
+            return $this->get_html_metadata_block($args);
         }
 
-
         /**
-         * Get html representation of metadata as table rows.
+         * Get HTML representation of metadata as table rows.
          *
          * @param array $args Additional arguments.
-         * @return string Return html representation of metadata.
+         * @return string Return HTML representation of metadata.
+         * @oesDevelopment rename
          */
         public function get_html_metadata_table_string(array $args = []): string
         {
-            /* skip if no fields */
-            if (empty($this->fields)) return '';
+            $rows = $this->get_html_metadata_rows($args);
+            $type = $args['type'] ?? 'table';
 
+            $return = '';
+            foreach ($rows as $row) {
+                $label = $row['label'] ?? '';
+                $value = $row['value'] ?? '';
 
-            /* loop through configuration */
-            $position = 0;
-            $collectData = [];
-            $fields = $args['fields'] ?? oes_get_post_type_param($this->post_type, 'metadata');
-            foreach ($fields as $fieldKey) {
-                ++$position;
-                $metadata = $this->get_meta_or_archive_field_data($fieldKey, 'metadata');
-                if ($metadata) $collectData[] = array_merge(
-                    ['position' => $position * 10],
-                    $metadata
-                );
+                if ($value === '') {
+                    continue;
+                }
+
+                if($type == 'list'){
+                    $return .= sprintf(
+                        '<li><span class="oes-list-label">%s</span><span class="oes-list-value">%s</span></li>',
+                        $label,
+                        $value
+                    );
+                }
+                else {
+                    $return .= sprintf(
+                        '<tr><th>%s</th><td>%s</td></tr>',
+                        $label,
+                        $value
+                    );
+                }
             }
 
-
-            /**
-             * Filters the metadata fields before adding the field to table.
-             *
-             * @param array $collectData The metadata fields.
-             */
-            $collectData = apply_filters('oes/theme_get_metadata_fields-' . $this->post_type, $collectData);
-
-
-            /* check for modifications */
-            $collectData = $this->modify_metadata_array($collectData);
-
-            /* generating table representation */
-            $tableDataString = '';
-            if (!empty($collectData))
-                foreach ($collectData as $field)
-                    $tableDataString .= sprintf('<tr><th>%s</th><td>%s</td></tr>',
-                        $field['label'] ?? 'Label missing',
-                        $field['value-display'] ?? ($field['value'] ?? 'Value Display missing')
-                    );
-
-            /* return table representation*/
-            return $tableDataString;
+            return $return;
         }
 
+        /**
+         * Get HTML representation of metadata as table rows.
+         *
+         * @param array $args Additional arguments.
+         * @return array Return HTML representation of metadata.
+         */
+        public function get_html_metadata_rows(array $args = []): array
+        {
+            $fields = $args['fields'] ?? oes_get_post_type_param($this->post_type, 'metadata');
+            if (empty($fields) || !is_array($fields)) {
+                return [];
+            }
+
+            $collectData = [];
+            $position = 0;
+            foreach ($fields as $fieldKey) {
+                $position += 10;
+                $metadata = $this->get_meta_or_archive_field_data($fieldKey, 'metadata');
+                if ($metadata) {
+                    $collectData[] = array_merge(['position' => $position], $metadata);
+                }
+            }
+
+            $collectData = $this->modify_metadata_array($collectData);
+
+            $rows = [];
+            foreach ($collectData as $field) {
+                $label = $field['label'] ?? '';
+                $value = $field['value-display'] ?? ($field['value'] ?? '');
+
+                $rows[] = [
+                    'label' => $label,
+                    'value' => $value
+                ];
+            }
+
+            return $rows;
+        }
 
         /**
-         * Get html representation of metadata as table.
+         * Get the complete metadata HTML (header, container and rows) for the metadata block.
          *
-         * @param string $tableString The html representation of the rows.
-         * @param array $args Additional parameters
-         * @return string Returns the html representation of metadata as table.
+         * The display type is derived from the block style: if $args['className'] contains
+         * 'is-style-oes-list' the metadata is displayed as a list, otherwise as a table.
+         *
+         * @param array $args Block attributes and additional parameters.
+         *                    - 'className'   (string) Block classes, including the 'is-style-*' class.
+         *                    - 'labels'      (array)  Language labels for the header.
+         *                    - 'include_toc' (bool)   Whether to add the header to the table of contents.
+         * @return string Returns the HTML representation of the metadata.
          */
-        public function get_html_metadata_div(string $tableString = '', array $args = []): string
+        public function get_html_metadata_block(array $args = []): string {
+
+            $args['type'] = str_contains($args['className'] ?? '', 'is-style-oes-list') ? 'list': 'table';
+
+            $data = $this->get_html_metadata_table_string($args);
+
+            $divArgs = array_merge([
+                'display-header' => isset($args['labels']) ? (oes_language_label_html($args['labels'])) : '',
+                'add-to-toc' => $args['include_toc'] ?? false], $args);
+
+            return $this->get_html_metadata_div($data, $divArgs);
+        }
+
+        /**
+         * Get HTML representation of metadata.
+         *
+         * @param string $string The HTML representation of the rows.
+         * @param array $args Additional parameters
+         * @return string Returns the HTML representation of metadata.
+         */
+        public function get_html_metadata_div(string $string = '', array $args = []): string
         {
+            if (empty($string)) {
+                return '';
+            }
 
-            if (empty($tableString)) return '';
-
-            /* prepare header */
             $header = '';
-            if ($args['display-header'] ?? true)
+            if ($args['display-header'] ?? true) {
                 $header = $this->generate_table_of_contents_header(
                     $args['display-header'] ?? 'Metadata',
                     $args['level'] ?? 2,
                     [
                         'table-header-class' => 'oes-content-table-header' .
-                            (isset($args['add-to-toc']) ? '' : ' oes-exclude-heading-from-toc'),
+                            (!empty($args['add-to-toc']) ? '' : ' oes-exclude-heading-from-toc'),
                         'position' => $args['position'] ?? 2,
                         'add-number' => $args['add-number'] ?? false,
                         'add-to-toc' => $args['add-to-toc'] ?? true
                     ]);
+            }
+
+            $isList = ($args['type'] ?? 'table') === 'list';
+            $tag = $isList ? 'ul' : 'table';
+            $class = $isList ? 'oes-list' : 'oes-metadata-table';
 
             return '<div class="oes-metadata">' .
                 $header .
-                '<div class="oes-metadata-table-container">' .
-                '<table class="' . ($this->block_theme ?
-                    ($args['className'] ?? '') :
-                    'is-style-oes-default') .
-                ' oes-metadata-table">' .
-                do_shortcode($tableString) .
-                '</table></div></div>';
+                '<div class="oes-metadata-' . ($isList ? 'list' : 'table') . '-container">' .
+                '<' . $tag . ' class="' . $this->get_metadata_table_class($args) . ' ' . $class . '">' .
+                do_shortcode($string) .
+                '</' . $tag . '></div></div>';
         }
 
+        /**
+         * Get the CSS classes for the metadata container element.
+         *
+         * In block themes the block classes (including the 'is-style-*' class) are used;
+         * otherwise the default style class is returned.
+         *
+         * @param array $args Additional parameters.
+         *                    - 'className' (string) Block classes.
+         * @return string Returns the CSS classes.
+         */
+        private function get_metadata_table_class(array $args): string{
+            return $this->block_theme ? ($args['className'] ?? '') : 'is-style-oes-default';
+        }
 
         /**
          * Get all available taxonomies for this object.
@@ -1365,7 +1281,6 @@ if (!class_exists('OES_Post', false)) {
         {
             return get_post_type_object($this->post_type)->taxonomies ?? [];
         }
-
 
         /** @inheritdoc */
         public function get_index_connected_posts(string $consideredPostType, string $postRelationship = ''): array
@@ -1434,7 +1349,7 @@ if (!class_exists('OES_Post', false)) {
             foreach ($indexElements as $fieldKey => $singleIndex) {
                 if($grouped){
                     ksort($singleIndex);
-                    $collectIndexElements[] = '<div class="oes-archive-wrapper-header">' .
+                    $collectIndexElements[] = '<div class="oes-archive-wrapper-header-' . $fieldKey . ' oes-archive-wrapper-header">' .
                         '<h3 class="oes-index-grouped oes-content-table-header">' .
                         $this->fields[$fieldKey]['further_options']['label_translation_' . $this->language] .
                         '</h3>' .
@@ -1457,133 +1372,159 @@ if (!class_exists('OES_Post', false)) {
         }
 
         /**
-         * Collect data for metadata or archive representation.
+         * Collects data for metadata or archive representation.
+         *
+         * Supported field key formats:
+         *  'taxonomy__{name}'         Terms of this post for a taxonomy.
+         *  'parent__{field}'          Field value of the parent (version) post.
+         *  'parent_taxonomy__{name}'  Terms of the parent post for a taxonomy.
+         *  anything else              A field of this post, taken from $this->fields.
          *
          * @param string $fieldKey The field key.
-         * @param string $loop The loop indicator (for filter).
-         * @return array|false|string Return field data or false.
+         * @param string $loop     The loop indicator (for filter).
+         * @return array|false|string The field data, false if there is nothing to display,
+         *                            or '' if a field exists but its value is empty.
          */
         public function get_meta_or_archive_field_data(string $fieldKey, string $loop = '')
         {
-
-            global $oes_language;
             if (str_starts_with($fieldKey, 'taxonomy__')) {
-
-                /* add to table data */
                 $taxonomyKey = substr($fieldKey, 10);
-                $terms = $this->get_all_terms([$taxonomyKey]);
-                if (isset($terms[$taxonomyKey]) && !empty($terms[$taxonomyKey])) {
 
-                    $pseudoField = [
-                        'label' => oes_get_taxonomy_label($taxonomyKey),
-                        'value-display' => implode(', ', $terms[$taxonomyKey]),
-                        'value' => implode(', ', $terms[$taxonomyKey]),
-                        'db_value' => $terms[$taxonomyKey],
-                        'key' => $fieldKey,
-                        'type' => $taxonomyKey
-                    ];
+                return $this->get_terms_field_data(
+                    $fieldKey,
+                    $taxonomyKey,
+                    (array)$this->get_all_terms([$taxonomyKey]),
+                    $loop
+                );
+            }
 
-                    /* modify or augment values, alternatively call function.  */
-                    return $this->modify_metadata_value($pseudoField, $loop);
-                }
+            if ($this->parent_ID && str_starts_with($fieldKey, 'parent__')) {
+                return $this->get_parent_field_data($fieldKey, substr($fieldKey, 8), $loop);
+            }
 
-            } elseif ($this->parent_ID && str_starts_with($fieldKey, 'parent__')) {
-
-                /* add to table data */
-                $parentField = substr($fieldKey, 8);
-
-                $parentFieldValue = oes_get_field_display_value(
-                    $parentField,
-                    $this->parent_ID,
-                    ['list-class' => 'oes-field-value-list']);
-
-                $parentPostType = oes_get_post_type_param($this->post_type, 'parent');
-
-                $label = oes_get_post_type_field_label($parentPostType, $parentField);
-
-                if (!empty($parentFieldValue)) {
-
-                    $pseudoField = [
-                        'label' => $label,
-                        'db_value' => oes_get_field($parentField, $this->parent_ID),
-                        'value-display' => $parentFieldValue,
-                        'value' => $parentFieldValue,
-                        'key' => $fieldKey,
-                        'type' => get_field_object($parentField)['type'] ?? 'unknown',
-                        'further_options' => [
-                            'display_option' => oes_get_post_type_field_option($parentPostType, $parentField, 'display_option', 'none')
-                        ]
-                    ];
-
-                    /* modify or augment values, alternatively call function.  */
-                    return $this->modify_metadata_value($pseudoField, $loop);
-                }
-
-            } elseif ($this->parent_ID && str_starts_with($fieldKey, 'parent_taxonomy__')) {
-
-                /* add to table data */
+            if ($this->parent_ID && str_starts_with($fieldKey, 'parent_taxonomy__')) {
                 $taxonomyKey = substr($fieldKey, 17);
-                $terms = oes_get_terms($this->parent_ID, [$taxonomyKey]);
-                if (isset($terms[$taxonomyKey]) && !empty($terms[$taxonomyKey])) {
 
-                    $pseudoField = [
-                        'label' => oes_get_taxonomy_label($taxonomyKey),
-                        'value-display' => implode(', ', $terms[$taxonomyKey]),
-                        'value' => implode(', ', $terms[$taxonomyKey]),
-                        'db_value' => $terms[$taxonomyKey],
-                        'key' => $fieldKey,
-                        'type' => $taxonomyKey
-                    ];
+                return $this->get_terms_field_data(
+                    $fieldKey,
+                    $taxonomyKey,
+                    (array)oes_get_terms($this->parent_ID, [$taxonomyKey]),
+                    $loop
+                );
+            }
 
-                    /* modify or augment values, alternatively call function.  */
-                    return $this->modify_metadata_value($pseudoField, $loop);
-                }
-            } elseif (isset($this->fields[$fieldKey]['value'])) {
-
-                /* get current field configuration */
-                $field = $this->fields[$fieldKey];
-
-
-                /**
-                 * Filters the metadata field args before adding the field to table.
-                 *
-                 * @param array $field The metadata field.
-                 */
-                $field = apply_filters('oes/theme_get_metadata-' . $fieldKey, $field, $loop);
-
-
-                /* modify or augment values, alternatively call function.  */
-                $field = $this->modify_metadata_value($field, $loop);
-
-                /* check if field is to be skipped */
-                if (isset($field['skip']) && $field['skip']) return false;
-
-                /* check if value is empty and is to be skipped if empty */
-                if (empty($field['value']) || (empty($field['value-display']))) return '';
-
-                /* prepare value, use 'value-display' if set, else use 'value' */
-                $replaceValue = (is_string($field['value-display'])) ?
-                        $field['value-display'] :
-                        (is_string($field['value']) ? 'Value Display missing' : $field['value']);
-
-                /* get label */
-                $label = $field['further_options']['label_translation_' . $oes_language] ??
-                    ($field['label'] ?? 'Label missing');
-
-                /* add to table data */
-                return [
-                    'label' => $label,
-                    'value-display' => $replaceValue,
-                    'value' => $replaceValue,
-                    'db_value' => $field['value'],
-                    'key' => $fieldKey,
-                    'type' => 'field'
-                ];
+            if (isset($this->fields[$fieldKey]['value'])) {
+                return $this->get_own_field_data($fieldKey, $loop);
             }
 
             return false;
         }
 
+        /**
+         * Builds the pseudo field for the terms of a taxonomy.
+         *
+         * @param string $fieldKey    The original field key (with prefix).
+         * @param string $taxonomyKey The taxonomy.
+         * @param array  $terms       The terms, keyed by taxonomy.
+         * @param string $loop        The loop indicator.
+         * @return array|false The field data, or false if there are no terms.
+         */
+        private function get_terms_field_data(string $fieldKey, string $taxonomyKey, array $terms, string $loop)
+        {
+            $termList = $terms[$taxonomyKey] ?? [];
+            if (empty($termList)) {
+                return false;
+            }
+
+            $display = implode(', ', (array)$termList);
+
+            return $this->modify_metadata_value([
+                'label'         => oes_get_taxonomy_label($taxonomyKey),
+                'value-display' => $display,
+                'value'         => $display,
+                'db_value'      => $termList,
+                'key'           => $fieldKey,
+                'type'          => $taxonomyKey
+            ], $loop);
+        }
+
+        /**
+         * Builds the pseudo field for a field of the parent post.
+         *
+         * @param string $fieldKey    The original field key (with prefix).
+         * @param string $parentField The field key in the parent post.
+         * @param string $loop        The loop indicator.
+         * @return array|false The field data, or false if the parent value is empty.
+         */
+        private function get_parent_field_data(string $fieldKey, string $parentField, string $loop)
+        {
+            $value = oes_get_field_display_value(
+                $parentField,
+                $this->parent_ID,
+                ['list-class' => 'oes-field-value-list']
+            );
+
+            if (empty($value)) {
+                return false;
+            }
+
+            $parentPostType = oes_get_post_type_param($this->post_type, 'parent');
+
+            return $this->modify_metadata_value([
+                'label'           => oes_get_post_type_field_label($parentPostType, $parentField),
+                'db_value'        => oes_get_field($parentField, $this->parent_ID),
+                'value-display'   => $value,
+                'value'           => $value,
+                'key'             => $fieldKey,
+                'type'            => get_field_object($parentField)['type'] ?? 'unknown',
+                'further_options' => [
+                    'display_option' => oes_get_post_type_field_option(
+                        $parentPostType,
+                        $parentField,
+                        'display_option',
+                        'none'
+                    )
+                ]
+            ], $loop);
+        }
+
+        /**
+         * Builds the data of a field of this post.
+         *
+         * @param string $fieldKey The field key (a key of $this->fields).
+         * @param string $loop     The loop indicator.
+         * @return array|false|string The field data, false if skipped, '' if the value is empty.
+         */
+        private function get_own_field_data(string $fieldKey, string $loop)
+        {
+            $field = apply_filters('oes/theme_get_metadata-' . $fieldKey, $this->fields[$fieldKey], $loop);
+
+            $field = $this->modify_metadata_value($field, $loop);
+
+            if (!empty($field['skip'])) {
+                return false;
+            }
+
+            if (empty($field['value']) || empty($field['value-display'])) {
+                return '';
+            }
+
+            $value = is_string($field['value-display'])
+                ? $field['value-display']
+                : (is_string($field['value']) ? 'Value Display missing' : $field['value']);
+
+            $label = $field['further_options']['label_translation_' . oes_normalize_language()]
+                ?? ($field['label'] ?? 'Label missing');
+
+            return [
+                'label'         => $label,
+                'value-display' => $value,
+                'value'         => $value,
+                'db_value'      => $field['value'],
+                'key'           => $fieldKey,
+                'type'          => 'field'
+            ];
+        }
 
         /**
          * Get all other versions of an article.
@@ -1593,58 +1534,74 @@ if (!class_exists('OES_Post', false)) {
         public function get_all_versions(array $postStatus = []): array
         {
 
-            $returnVersions = [];
-
-            /* check if parent post exists */
-            if ($this->parent_ID) {
-
-                /* get version number and permalink for versions */
-                $otherVersionsIDs = get_all_version_ids($this->parent_ID);
-                if (is_array($otherVersionsIDs) && count($otherVersionsIDs) > 1)
-                    foreach ($otherVersionsIDs as $postID) {
-
-                        /* check post status */
-                        if (!empty($postStatus) && !in_array(get_post_status($postID), $postStatus)) continue;
-
-                        /* exclude current post */
-                        if ($postID != $this->object_ID)
-                            $returnVersions[] = [
-                                'id' => $postID,
-                                'version' => oes_get_field('field_oes_post_version', $postID),
-                                'permalink' => get_permalink($postID)
-                            ];
-                    }
+            if(!$this->parent_ID) {
+                return [];
             }
 
-            return $returnVersions;
+            $versionIDs = get_all_version_ids($this->parent_ID);
+            if (!is_array($versionIDs)) {
+                return [];
+            }
+
+            $versions = [];
+            foreach ($versionIDs as $postID) {
+
+                $postID = (int)$postID;
+
+                if ($postID === (int)$this->object_ID) {
+                    continue;
+                }
+
+                if ($postStatus && !in_array(get_post_status($postID), $postStatus, true)) {
+                    continue;
+                }
+
+                $versions[] = [
+                    'id'        => $postID,
+                    'version'   => oes_get_field('field_oes_post_version', $postID),
+                    'permalink' => get_permalink($postID),
+                ];
+            }
+
+            return $versions;
         }
 
-
         /**
-         * Get html representation of tags.
+         * Get HTML representation of tags.
          *
          * @param array $taxonomies All taxonomies or false if all taxonomies are to be considered.
          * @param array $args Additional parameters.
-         * @return string Return the html representation of tags.
+         * @return string Return the HTML representation of tags.
          */
         public function get_html_terms(array $taxonomies = [], array $args = []): string
         {
-            $termsHTML = '';
-            $objectID = ((isset($args['parent']) && $args['parent']) ? $this->parent_ID : $this->object_ID);
-            foreach (oes_get_terms($objectID, $taxonomies) as $taxonomyKey => $terms)
-                if (!empty($terms)) {
-                    if (!isset($args['exclude-toc-header']) || !$args['exclude-toc-header']) {
-                        $headerText = $args['header'] ?? oes_get_taxonomy_label($taxonomyKey);
-                        $termsHTML .= $this->generate_table_of_contents_header(
-                            $headerText,
-                            $args['level'] ?? 2,
-                            ['add-to-toc' => false]);
-                    }
-                    $termsHTML .= implode('', $terms);
-                }
-            return $termsHTML;
-        }
+            $objectID = !empty($args['parent']) ? $this->parent_ID : $this->object_ID;
+            if (!$objectID) {
+                return '';
+            }
 
+            $showHeader = empty($args['exclude-toc-header']);
+            $level = $args['level'] ?? 2;
+
+            $html = '';
+            foreach ((array)oes_get_terms($objectID, $taxonomies) as $taxonomyKey => $terms) {
+                if (empty($terms)) {
+                    continue;
+                }
+
+                if ($showHeader) {
+                    $html .= $this->generate_table_of_contents_header(
+                        $args['header'] ?? oes_get_taxonomy_label($taxonomyKey),
+                        $level,
+                        ['add-to-toc' => false]
+                    );
+                }
+
+                $html .= implode('', (array)$terms);
+            }
+
+            return $html;
+        }
 
         /**
          * Get all terms connected to this post.
@@ -1658,30 +1615,36 @@ if (!class_exists('OES_Post', false)) {
             return oes_get_terms($this->object_ID, $taxonomies);
         }
 
-
         /**
          * Get all parent posts.
          *
          * @param bool $recursive Include recursive all parents of parents. Default is true.
          * @return array Return array of parent posts as WP_Post objects.
          */
-        function get_parents(bool $recursive = true): array
+        public function get_parents(bool $recursive = true): array
         {
-            /* prepare return value */
             $parents = [];
+            $seen = [(int)$this->object_ID => true];
+            $childID = $this->object_ID;
 
-            /* check if single value */
-            if ($recursive) {
-                $childID = $this->object_ID;
-                while ($parent = get_post_parent($childID)) {
-                    $parents[] = $parent;
-                    $childID = $parent->ID;
+            while ($parent = get_post_parent($childID)) {
+
+                if (isset($seen[$parent->ID])) {
+                    break;
                 }
-            } elseif ($parent = get_post_parent($this->object_ID)) $parents[] = $parent;
+                $seen[$parent->ID] = true;
+
+                $parents[] = $parent;
+
+                if (!$recursive) {
+                    break;
+                }
+
+                $childID = $parent->ID;
+            }
 
             return $parents;
         }
-
 
         /**
          * Get all children posts.
@@ -1690,11 +1653,10 @@ if (!class_exists('OES_Post', false)) {
          * @param array $args Additional arguments for get_posts call.
          * @return array Return array of children posts as WP_Post objects .
          */
-        function get_children(bool $recursive = true, array $args = []): array
+        public function get_children(bool $recursive = true, array $args = []): array
         {
             return $this->get_children_recursive($this->object_ID, $recursive, $args);
         }
-
 
         /**
          * Get all children posts recursively.
@@ -1704,9 +1666,8 @@ if (!class_exists('OES_Post', false)) {
          * @param array $args Additional arguments for get_posts call.
          * @return array Return array of children posts as WP_Post objects .
          */
-        function get_children_recursive(int $objectID, bool $recursive = true, array $args = []): array
+        public function get_children_recursive(int $objectID, bool $recursive = true, array $args = []): array
         {
-            /* merge arguments for query */
             $args = array_merge([
                 'numberposts' => -1,
                 'post_status' => 'publish',
@@ -1715,27 +1676,23 @@ if (!class_exists('OES_Post', false)) {
                 $args
             );
 
-            /* get children */
             $allChildren = get_posts($args);
 
-            /* call recursive for grand children */
-            if ($allChildren && $recursive)
-                foreach ($allChildren as $child) {
-                    $grandChildren = $this->get_children_recursive($child->ID);
-                    if ($grandChildren) $allChildren = array_merge($allChildren, $grandChildren);
+            if(!$allChildren || !$recursive) {
+                return $allChildren;
+            }
+
+            foreach ($allChildren as $child) {
+                $grandChildren = $this->get_children_recursive($child->ID);
+                if ($grandChildren) {
+                    $allChildren = array_merge($allChildren, $grandChildren);
                 }
+            }
 
             return $allChildren;
         }
 
-
-        /**
-         * Get html representation of breadcrumbs.
-         *
-         * @param array $args Additional arguments.
-         *
-         * @return string Return the HTML representation of breadcrumbs.
-         */
+        /** @inheritdoc */
         public function get_breadcrumbs_html(array $args = []): string
         {
             $archiveLabel = oes_get_post_type_label($this->post_type);
@@ -1766,6 +1723,15 @@ if (!class_exists('OES_Post', false)) {
                 '</ul>' .
                 '</div>' .
                 '</div>';
+        }
+
+        /**
+         * @deprecated 3.1.0 Use blocks instead.
+         */
+        public function get_cover_info_HTML(array $args = []): string
+        {
+            _deprecated_function(__METHOD__, '3.1.0', 'Blocks');
+            return '';
         }
     }
 }

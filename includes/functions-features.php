@@ -395,6 +395,9 @@ function theme_classes(): void
 {
     include_once __DIR__ . '/theme/functions-theme.php';
     include_once __DIR__ . '/theme/functions-field-rendering.php';
+    include_once __DIR__ . '/theme/data/classic/trait-object_classic_behavior.php';
+    include_once __DIR__ . '/theme/data/classic/trait-post_classic_behavior.php';
+    include_once __DIR__ . '/theme/data/classic/trait-term_classic_behavior.php';
     include_once __DIR__ . '/theme/data/functions-data.php';
     include_once __DIR__ . '/theme/data/functions-parts.php';
     include_once __DIR__ . '/theme/data/class-object.php';

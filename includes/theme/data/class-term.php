@@ -11,6 +11,8 @@ if (!class_exists('OES_Term', false)) {
      */
     class OES_Term extends OES_Object
     {
+        /* @oesLegacy Methods for classic themes live in this trait. */
+        use OES_Term_Classic_Behavior;
 
         /** @var string $taxonomy The taxonomy. */
         public string $taxonomy = '';
@@ -18,33 +20,25 @@ if (!class_exists('OES_Term', false)) {
         /** @var string $taxonomy_label The taxonomy label. */
         public string $taxonomy_label = '';
 
-
         /** @inheritdoc */
         public function set_parameters(): void
         {
             $this->language = $this->get_language();
             $this->set_title();
 
-            if ($term = get_term($this->object_ID)) {
-
-                $this->taxonomy = $term->taxonomy;
-
-                /* set taxonomy label */
-                if ($this->taxonomy)
-                    $this->taxonomy_label = oes_get_taxonomy_label($this->taxonomy);
-
-                /* check if term is part of the index */
-                    foreach (oes_get_index_pages() as $indexPageKey => $indexPage)
-                        if (in_array($this->taxonomy, $indexPage['objects'] ?? []))
-                            $this->part_of_index_pages[] = $indexPageKey;
-
-                /* set theme labels */
-                $taxonomyThemeLabels = oes_get_taxonomy_param($this->taxonomy, 'theme_labels');
-
-                $this->theme_labels = array_merge(oes_get_theme_labels(), $taxonomyThemeLabels);
+            $term = get_term($this->object_ID);
+            if (!$term instanceof \WP_Term) {
+                return;
             }
-        }
 
+            $this->taxonomy = $term->taxonomy;
+            $this->taxonomy_label = oes_get_taxonomy_label($this->taxonomy);
+            $this->set_part_of_index_pages();
+            $this->theme_labels = array_merge(
+                oes_get_theme_labels(),
+                (array)oes_get_taxonomy_param($this->taxonomy, 'theme_labels')
+            );
+        }
 
         /** @inheritdoc */
         public function set_title(): void
@@ -52,105 +46,85 @@ if (!class_exists('OES_Term', false)) {
             $this->title = oes_get_display_title(get_term($this->object_ID));
         }
 
-
-        /** @inheritdoc */
-        public function prepare_html_main_classic(array $args = []): array
-        {
-            $contentArray = [];
-
-            /* prepare title */
-            if (!$this->has_theme_subtitle)
-                $contentArray['010_title'] = '<div class="oes-sub-subheader-container">' .
-                    '<div class="oes-sub-subheader">' .
-                    '<h1 class="oes-single-title">' . $this->title . '</h1>' .
-                    '</div>' .
-                    '</div>';
-
-            /* add index information single__toc__index */
-            global $oes_language;
-            if(!empty($this->part_of_index_pages))
-                $contentArray['400_index'] = '<div class="oes-index-connections">' .
-                    oes_get_index_html([
-                        'language' => $oes_language,
-                        'display-header' => $this->get_theme_label('single__toc__index')]) .
-                    '</div>';
-
-            /* prepare description */
-            global $oes_language;
-            if ($oes_language === 'language0') {
-                if ($description = get_term($this->object_ID)->description)
-                    if (!empty($description))
-                        $contentArray['100_description'] = '<div class="oes-term-single-description">' .
-                            $description .
-                            '</div>';
-            } else {
-                if ($metadata = get_term_meta($this->object_ID))
-                    if (isset($metadata['description_' . $oes_language][0]) &&
-                        !empty($metadata['description_' . $oes_language][0]))
-                        $contentArray['100_description'] = '<div class="oes-term-single-description">' .
-                            $metadata['description_' . $oes_language][0] .
-                            '</div>';
-            }
-
-            return $contentArray;
-        }
-
-
         /** @inheritdoc */
         public function get_index_connected_posts($consideredPostType, $postRelationship): array
         {
-            /* prepare data */
-            $connectedPosts = [];
-
-            /* get considered post type */
-            if ($consideredPostType) {
-                $collectPosts = get_posts([
-                    'post_type' => $consideredPostType,
-                    'numberposts' => -1,
-                    'post_status' => 'any',
-                    'tax_query' => [[
-                        'taxonomy' => $this->taxonomy,
-                        'field' => 'term_id',
-                        'terms' => $this->object_ID,
-                        'include_children' => false
-                    ]
-                    ]
-                ]);
-
-                /* modify for post relationships */
-                if ($postRelationship === 'child_version')
-                    foreach ($collectPosts as $post) {
-                        $versionID = \OES\Versioning\get_current_version_id($post->ID);
-                        if ($versionID) $connectedPosts[] = get_post($versionID);
-                    }
-                elseif ($postRelationship === 'parent')
-                    foreach ($collectPosts as $post) {
-                        $versionID = \OES\Versioning\get_parent_id($post->ID);
-                        if ($versionID) $connectedPosts[] = get_post($versionID);
-                    }
-                else $connectedPosts = $collectPosts;
+            if (!$consideredPostType) {
+                return [[]];
             }
+
+            $collectedPosts = get_posts([
+                'post_type'   => $consideredPostType,
+                'numberposts' => -1,
+                'post_status' => 'any',
+                'tax_query'   => [[
+                    'taxonomy'         => $this->taxonomy,
+                    'field'            => 'term_id',
+                    'terms'            => $this->object_ID,
+                    'include_children' => false
+                ]]
+            ]);
+
+            $connectedPosts = match ($postRelationship) {
+                'child_version' => $this->map_to_related_posts(
+                    $collectedPosts,
+                    '\OES\Versioning\get_current_version_id'
+                ),
+                'parent' => $this->map_to_related_posts(
+                    $collectedPosts,
+                    '\OES\Versioning\get_parent_id'
+                ),
+                default => $collectedPosts,
+            };
 
             return [$connectedPosts];
         }
 
+        /**
+         * Replaces each post by a related post, determined by a callback returning its ID.
+         * Posts without a related post are skipped.
+         *
+         * @param \WP_Post[] $posts       The posts to map.
+         * @param callable   $getRelatedID Callback receiving a post ID and returning the related post ID or a falsy value.
+         * @return \WP_Post[] The related posts.
+         */
+        private function map_to_related_posts(array $posts, callable $getRelatedID): array
+        {
+            $related = [];
+            foreach ($posts as $post) {
+                $relatedID = $getRelatedID($post->ID);
+                if (!$relatedID) {
+                    continue;
+                }
+
+                $relatedPost = get_post($relatedID);
+                if ($relatedPost) {
+                    $related[] = $relatedPost;
+                }
+            }
+
+            return $related;
+        }
 
         /** @inheritdoc */
         public function get_breadcrumbs_html(array $args = []): string
         {
             $link = '';
             $name = '';
-            if (taxonomy_exists($this->taxonomy)) {
+
+            $taxonomyObject = get_taxonomy($this->taxonomy);
+            if ($taxonomyObject) {
                 $name = oes_get_taxonomy_label($this->taxonomy);
-                $link = (get_site_url() . '/' .
-                    (get_taxonomy($this->taxonomy)->rewrite['slug'] ?? $this->taxonomy) . '/');
+                $slug = is_array($taxonomyObject->rewrite) && !empty($taxonomyObject->rewrite['slug'])
+                    ? $taxonomyObject->rewrite['slug']
+                    : $this->taxonomy;
+                $link = trailingslashit(get_site_url()) . $slug . '/';
             }
 
-            $header = ((isset($args['header']) && $args['header']) ?
-                ('<div class="oes-breadcrumbs-header">' .
-                    oes_get_taxonomy_label($this->taxonomy) .
-                    '</div>') :
-                '');
+            $header = !empty($args['header'])
+                ? '<div class="oes-breadcrumbs-header">' . esc_html($name) . '</div>'
+                : '';
+
             return '<div class="oes-sidebar-wrapper">' .
                 $header .
                 '<div class="oes-breadcrumbs-container">' .
