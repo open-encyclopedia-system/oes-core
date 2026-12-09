@@ -209,7 +209,7 @@ if (!class_exists('OES_Template_Redirect', false)):
                     $archiveClass = 'OES_Index_Archive';
                 }
 
-                $this->call_set_archive_data($archiveClass, false);
+                $this->call_set_archive_data($archiveClass);
 
                 do_action('oes/redirect_template', 'prepare_index');
             }
