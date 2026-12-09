@@ -21,7 +21,7 @@ export default function Edit({attributes, setAttributes, isSelected}) {
 					<div className="components-placeholder__label">{__('Index Entry', 'oes')}</div>
 					<SelectControl
 						label={__('Select a post type', 'oes')}
-						options={getPostTypeOptions()}
+						options={getPostTypeOptions(false)}
 						help={__('The post type to which the object refers.', 'oes')}
 						value={post_type}
 						onChange={(val) => setAttributes({post_type: String(val)})}/>

@@ -65,24 +65,15 @@ export function getLanguageSelect(currentValue, setAttributes, help) {
 /**
  * Get post type options.
  */
-export function getPostTypeOptions() {
-    const postTypeOptions = [];
-    const postTypes = wp.data.select('core').getPostTypes({per_page: -1});
+export function getPostTypeOptions(viewableOnly = true) {
+    const postTypes = window.oesData?.postTypes ?? [];
 
-    if (postTypes) {
-        postTypeOptions.push({value: 0, label: '-'});
-        postTypes.forEach((postType) => {
-            if (postType.viewable) {
-                postTypeOptions.push({value: postType.slug, label: postType.name});
-            }
-        });
-    } else {
-        postTypeOptions.push({value: 0, label: __('Loading...', 'oes')});
-    }
+    const options = postTypes
+        .filter((pt) => !viewableOnly || pt.viewable)
+        .map((pt) => ({ value: pt.slug, label: pt.label }))
+        .sort((a, b) => a.label.localeCompare(b.label));
 
-    postTypeOptions.sort((a, b) => a.label.localeCompare(b.label));
-
-    return postTypeOptions;
+    return [{ value: '', label: '-' }, ...options];
 }
 
 /**
