@@ -739,10 +739,10 @@ function oes_get_translation_link_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the index connection.
+ * Get the HTML representation of the index connection.
  *
  * @param array $args Additional arguments.
- * @return string Return the html representation of the index connection.
+ * @return string Return the HTML representation of the index connection.
  */
 function oes_get_index_html(array $args = []): string
 {
@@ -768,10 +768,10 @@ function oes_get_index_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the metadata table.
+ * Get the HTML representation of the metadata table.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the metadata table.
+ * @return string Return the HTML representation of the metadata table.
  */
 function oes_get_metadata_html(array $args = []): string
 {
@@ -794,10 +794,10 @@ function oes_get_metadata_html(array $args = []): string
 }
 
 /**
- * Get the html representation of the empty table of contents that will be filled by js.
+ * Get the HTML representation of the empty table of contents that will be filled by js.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of the empty table of contents.
+ * @return string Return the HTML representation of the empty table of contents.
  */
 function oes_get_prepared_table_of_contents_html(array $args = []): string
 {
@@ -840,10 +840,10 @@ function oes_get_prepared_table_of_contents_html(array $args = []): string
 }
 
 /**
- * Get the html representation of terms matching the search criteria.
+ * Get the HTML representation of terms matching the search criteria.
  *
  * @param array $args The additional arguments.
- * @return string Return the html representation of terms matching the search criteria.
+ * @return string Return the HTML representation of terms matching the search criteria.
  */
 function oes_get_search_terms_html(array $args = []): string
 {
@@ -875,7 +875,7 @@ function oes_get_search_terms_html(array $args = []): string
 }
 
 /**
- * Get the html representation of a context link.
+ * Get the HTML representation of a context link.
  *
  * @param array $args
  * @return string
