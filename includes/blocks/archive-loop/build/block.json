@@ -57,6 +57,22 @@
     {
       "name": "oes-block",
       "label": "Block"
+    },
+    {
+      "name": "oes-card",
+      "label": "Card"
+    },
+    {
+      "name": "oes-static",
+      "label": "Static"
+    },
+    {
+      "name": "oes-two-columns",
+      "label": "Two Columns"
+    },
+    {
+      "name": "oes-three-columns",
+      "label": "Three Columns"
     }
   ],
   "editorScript": "file:./index.js",

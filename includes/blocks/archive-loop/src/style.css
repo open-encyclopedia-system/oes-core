@@ -20,4 +20,29 @@
   content: ")";
 }
 
+.oes-metadata-table td {
+  vertical-align: top;
+}
+
+.is-style-oes-two-columns .oes-alphabet-container,
+.is-style-oes-three-columns .oes-alphabet-container {
+  width: 100%;
+}
+.is-style-oes-two-columns .oes-alphabet-container .oes-post-filter-wrapper,
+.is-style-oes-three-columns .oes-alphabet-container .oes-post-filter-wrapper {
+  float: left;
+  width: 50%;
+  padding: 0.5rem 0 0;
+}
+.is-style-oes-two-columns .oes-alphabet-container:after,
+.is-style-oes-three-columns .oes-alphabet-container:after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+.is-style-oes-three-columns .oes-alphabet-container .oes-post-filter-wrapper {
+  width: 33.33%;
+}
+
 /*# sourceMappingURL=style.css.map */
