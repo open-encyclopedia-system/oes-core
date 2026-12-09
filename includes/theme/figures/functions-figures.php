@@ -166,13 +166,16 @@ function oes_get_image_table_data($image): array
                 $image[$fieldKey]);
         } else {
 
+            $mediaFields = oes_get_media_param('fields');
+
             /* modify field key */
-            if ($oes_language !== 'language0' && isset(oes_get_media_param('fields')[$fieldKey . '_' . $oes_language]))
+            if ($oes_language !== 'language0' && isset($mediaFields[$fieldKey . '_' . $oes_language]))
                 $fieldKey = $fieldKey . '_' . $oes_language;
 
             $fieldObject = oes_get_field_object($fieldKey);
             $label = $fieldObject['label_translation_' . $oes_language] ?? ($fieldObject['label'] ?? $fieldKey);
-            foreach (oes_get_media_param('fields') as $mediaField)
+
+            foreach ($mediaFields ?? [] as $mediaField)
                 if (isset($mediaField[$oes_language]) &&
                     isset($mediaField['key']) &&
                     $mediaField['key'] === $fieldKey)
