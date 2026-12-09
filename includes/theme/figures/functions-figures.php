@@ -74,7 +74,7 @@ function oes_get_modal_image_data(array $image, array $args = []): array
 function oes_get_image_field($image, string $option = 'title'): string
 {
     if (is_int($image)) $image = acf_get_attachment($image);
-    if (!is_array($image)) return '';
+    if (!is_array($image) || !isset($image['ID'])) return '';
 
     global $oes_language;
     $fieldValue = '';
@@ -106,7 +106,7 @@ function oes_get_image_field($image, string $option = 'title'): string
 function oes_get_image_figcaption($image): string
 {
     if (is_int($image)) $image = acf_get_attachment($image);
-    if (!is_array($image)) return '';
+    if (!is_array($image) || !isset($image['ID'])) return '';
 
     $figcaption = '';
     if($title = oes_get_image_field($image))
@@ -134,11 +134,17 @@ function oes_get_image_figcaption($image): string
  */
 function oes_get_image_table_data($image): array
 {
-    if (is_int($image)) $image = acf_get_attachment($image);
-    if (!is_array($image)) return [];
+    if (is_int($image)) {
+        $image = acf_get_attachment($image);
+    }
+
+    if (!is_array($image) || !isset($image['ID'])) {
+        return [];
+    }
 
     global $oes_language;
     $table = [];
+
     foreach (oes_get_media_param('show_in_panel') as $fieldKey) {
 
         /* check if image attribute or image field */
