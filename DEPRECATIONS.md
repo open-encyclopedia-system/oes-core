@@ -15,11 +15,6 @@
 | Function       | `oes_get_highlighted_search()`        | 3.0.0         | -               | Class `OES_Search_Results`               |
 | Function       | `oes_starts_with()`                   | 3.0.0         | -               | `str_starts_with()`                      |
 | Function       | `oes_ends_with()`                     | 3.0.0         | -               | `str_ends_with()`                        |
-| Function       | `oes_hide_obsolete_menu_structure()`  | 3.1.0         | -               | Admin settings 'Include in Menu'         | 
-| Function       | `oes_get_localized_post_type_label()` | 3.1.0         | -               | `oes_get_post_type_label()`              | 
-| Function       | `oes_get_localized_taxonomy_label()`  | 3.1.0         | -               | `oes_get_taxonomy_label()`               | 
-| Function       | `get_taxonomy_label()`                | 3.1.0         | -               | `oes_get_taxonomy_label()`               | 
-| Function       | `register_tool()`                     | 3.1.0         | -               | `oes_add_tool()`                         | 
 | Method         | `OES::initialize_project()`           | 3.0.0         | -               | `OES::initialize_application()`          |
 | Filter         | `oes/project_options`                 | 3.0.0         | -               | `oes/application_options`                |
 | Function       | `oes_add_project_script()`            | 3.0.0         | -               | `oes_add_application_script()`           |
@@ -27,3 +22,10 @@
 | Constant       | `OES_PROJECT_PLUGIN`                  | 3.0.0         | -               | `OES_APPLICATION_PLUGIN`                 |
 | Constant       | `OES_BASENAME_PROJECT`                | 3.0.0         | -               | `OES_BASENAME_APPLICATION`               |
 | Class property | `OES_Core::$project_initialized`      | 3.0.0         | -               | `OES_Core::$application_initialized`     |
+| Function       | `oes_hide_obsolete_menu_structure()`  | 3.1.0         | -               | Admin settings 'Include in Menu'         | 
+| Function       | `oes_get_localized_post_type_label()` | 3.1.0         | -               | `oes_get_post_type_label()`              | 
+| Function       | `oes_get_localized_taxonomy_label()`  | 3.1.0         | -               | `oes_get_taxonomy_label()`               | 
+| Function       | `get_taxonomy_label()`                | 3.1.0         | -               | `oes_get_taxonomy_label()`               | 
+| Function       | `register_tool()`                     | 3.1.0         | -               | `oes_add_tool()`                         | 
+| Filter         | `oes/theme_get_metadata_fields-`      | 3.1.0         | -               | `OES_Post::modify_metadata_array()`      |
+| Method         | `OES_Post::get_cover_info_HTML()`     | 3.1.0         | -               | Multiple blocks                          |
