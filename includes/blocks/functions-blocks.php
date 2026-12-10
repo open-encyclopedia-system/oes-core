@@ -149,7 +149,11 @@ function editor_assets(): void
         ];
     }
 
-    wp_localize_script('oes-editor-assets', 'oesData', [
+    //@oesDevelopment use an empty handle because wp_add_inline_script is not working
+    wp_register_script('oes-blocks-editor', '', ['wp-blocks'], OES_CORE_VERSION, true);
+    wp_enqueue_script('oes-blocks-editor');
+
+    wp_localize_script('oes-blocks-editor', 'oesData', [
         'postTypes' => $postTypes,
     ]);
 }
