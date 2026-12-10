@@ -374,24 +374,30 @@ function oes_get_terms_html(array $args = []): string
         return '';
     }
 
-    $taxonomies = [];
+    $termsPerTaxonomy = [];
     $postTypeData = oes_get_post_type($oes_post->post_type);
     if (!empty($postTypeData['terms'])) {
 
         foreach ($postTypeData['terms'] as $taxonomy) {
+
             if (str_starts_with($taxonomy, 'taxonomy_')) {
                 $taxonomies[] = substr($taxonomy, 10);
+                $consideredTaxonomy = substr($taxonomy, 10);
+                $collectTerms = $oes_post->get_all_terms([$consideredTaxonomy]);
             }
-            elseif (str_starts_with($taxonomy, 'parent_taxonomy_')) {
-                $taxonomies[] = substr($taxonomy, 17);
+            elseif (str_starts_with($taxonomy, 'parent_taxonomy_') && $oes_post->parent_ID) {
+                $consideredTaxonomy = substr($taxonomy, 17);
+                $collectTerms = oes_get_terms($oes_post->parent_ID, [$consideredTaxonomy]);
             }
-        }
-    }
+            else {
+                continue;
+            }
 
-    $termsPerTaxonomy = [];
-    foreach ($oes_post->get_all_terms($taxonomies) as $terms) {
-        if (!empty($terms)) {
-            $termsPerTaxonomy[] = implode('</li><li>', $terms);
+            foreach ($collectTerms as $terms) {
+                if (!empty($terms)) {
+                    $termsPerTaxonomy[] = implode('</li><li>', $terms);
+                }
+            }
         }
     }
 
