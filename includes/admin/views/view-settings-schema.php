@@ -48,7 +48,8 @@ if($component){
 
                     if ($object == 'global') {
                         $tabs = [
-                                'oes' => __('Publisher', 'oes')
+                                'oes' => __('Publication', 'oes'),
+                                'publisher' => __('Publisher', 'oes')
                         ];
                     } else {
                         $tabs = [

@@ -244,6 +244,22 @@ function oes_prepare_archive_payload($oesArchive): array
 }
 
 /**
+ * Get the publication title as set in general schema settings.
+ *
+ * @return string
+ */
+function oes_get_publication_title(): string
+{
+    $option = get_option('oes_publication_title');
+
+    if (!is_string($option)) {
+        return '';
+    }
+
+    return $option;
+}
+
+/**
  * Get the publisher as set in general schema settings.
  *
  * @return array

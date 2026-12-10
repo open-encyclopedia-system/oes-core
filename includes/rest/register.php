@@ -45,6 +45,19 @@ function apis(): void
         }
     ]);
 
+    register_rest_route('oes/v1', '/export/csl/(?P<id>\d+)', [
+        'methods' => 'GET',
+        'permission_callback' => '__return_true',
+        'callback' => function ($request) {
+
+            $exporter = new \OES\Rest\Export('json_csl');
+            $exporter->prepare_post_data($request['id']);
+            $exporter->export_json();
+
+            exit;
+        }
+    ]);
+
     register_rest_route('oes/v1', '/export/dc/(?P<id>\d+)', [
         'methods' => 'GET',
         'permission_callback' => '__return_true',

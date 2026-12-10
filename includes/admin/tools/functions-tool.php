@@ -21,6 +21,7 @@ function include_tools(): void
                  'schema_display',
                  'schema_mapping',
                  'schema_oes',
+                 'schema_publisher',
                  'theme_colors',
                  'theme_date',
                  'theme_languages',

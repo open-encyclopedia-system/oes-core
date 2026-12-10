@@ -577,6 +577,7 @@ function export(): void
 
     include_once __DIR__ . '/rest/data/class-post.php';
     include_once __DIR__ . '/rest/data/class-post_dc.php';
+    include_once __DIR__ . '/rest/data/class-post_json_csl.php';
     include_once __DIR__ . '/rest/data/class-post_jsonld.php';
     include_once __DIR__ . '/rest/data/class-post_txt.php';
     include_once __DIR__ . '/rest/data/class-post_tei.php';

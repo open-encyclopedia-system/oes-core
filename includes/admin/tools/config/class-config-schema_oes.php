@@ -47,35 +47,11 @@ if (!class_exists(__NAMESPACE__ . '\Schema_OES', false)) {
 
         protected function prepare_global_options(array &$configs): void
         {
-            $value = oes_get_publisher();
-
-            $configs['publisher_type'] = [
-                'option_key' => ['oes_publisher', 'type'],
-                'label' => __('Format', 'oes'),
-                'type' => 'select',
-                'options' => ['options' => \OES\Model\get_schema_org_types()],
-                'value' => $value['type'] ?? 'Organization'
-            ];
-
-            $configs['publisher_name'] = [
-                'option_key' => ['oes_publisher', 'name'],
-                'label' => __('Name', 'oes'),
+            $configs['publication_title'] = [
+                'option_key' => 'oes_publication_title',
+                'label' => __('Title', 'oes'),
                 'type' => 'text',
-                'value' => $value['name'] ?? '',
-            ];
-
-            $configs['publisher_url'] = [
-                'option_key' => ['oes_publisher', 'url'],
-                'label' => __('URL', 'oes'),
-                'type' => 'text',
-                'value' => $value['url'] ?? '',
-            ];
-
-            $configs['publisher_description'] = [
-                'option_key' => ['oes_publisher', 'description'],
-                'label' => __('Description', 'oes'),
-                'type' => 'text',
-                'value' => $value['description'] ?? '',
+                'value' => oes_get_publication_title(),
             ];
         }
 
