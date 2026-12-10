@@ -338,9 +338,9 @@ function popup(): void
     include_once __DIR__ . '/popup/functions-popup.php';
 
     oes_add_style('oes-popup', '/includes/popup/assets/popup.css');
-    oes_add_script('oes-popup', '/includes/popup/assets/popup.js');
+    oes_add_script('oes-popup', '/includes/popup/assets/popup.' . oes_minify() . 'js');
     oes_add_script_admin('oes-admin-popup', '/assets/js/admin-popup' . oes_minify() . '.js', ['jquery']);
-    oes_add_script_admin('oes-popup-admin', '/includes/popup/assets/popup-admin.js', ['wp-rich-text', 'wp-element', 'wp-editor']);
+    oes_add_script_admin('oes-popup-admin', '/includes/popup/assets/popup-admin' . oes_minify() . '.js', ['wp-rich-text', 'wp-element', 'wp-editor']);
     add_filter('the_content', '\OES\Popup\render_for_frontend');
 }
 
@@ -355,7 +355,7 @@ function popup(): void
 function notes(): void
 {
     oes_add_style('oes-note', '/includes/popup/assets/note.css');
-    oes_add_script_admin('oes-note-admin', '/includes/popup/assets/note-admin.js', ['wp-rich-text', 'wp-element', 'wp-editor']);
+    oes_add_script_admin('oes-note-admin', '/includes/popup/assets/note-admin' . oes_minify() . '.js', ['wp-rich-text', 'wp-element', 'wp-editor']);
     include_once __DIR__ . '/popup/functions-note.php';
     add_filter('oes/popups_render_for_frontend', '\OES\Popup\add_notes_replace_variable');
 }
