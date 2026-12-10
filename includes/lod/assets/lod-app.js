@@ -10,7 +10,7 @@
     } = wp.components;
     const {__} = wp.i18n;
     const {registerPlugin} = wp.plugins;
-    const {PluginSidebar, PluginSidebarMoreMenuItem} = wp.editPost;
+    const {PluginSidebar, PluginSidebarMoreMenuItem} = wp.editor;
 
     const apiFetch = wp.apiFetch;
 
