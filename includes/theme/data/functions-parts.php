@@ -381,7 +381,6 @@ function oes_get_terms_html(array $args = []): string
         foreach ($postTypeData['terms'] as $taxonomy) {
 
             if (str_starts_with($taxonomy, 'taxonomy_')) {
-                $taxonomies[] = substr($taxonomy, 10);
                 $consideredTaxonomy = substr($taxonomy, 10);
                 $collectTerms = $oes_post->get_all_terms([$consideredTaxonomy]);
             }
@@ -545,6 +544,7 @@ function oes_get_display_title_html(array $args = []): string
     $tag = in_array($tag, $allowedTags, true) ? $tag : 'h1';
 
     $isLink = $args['isLink'] ?? false;
+    $escHtml = $args['escHtml'] ?? false;
 
     $title = null;
     $link = null;
@@ -565,7 +565,9 @@ function oes_get_display_title_html(array $args = []): string
         return '';
     }
 
-    $title = esc_html($title);
+    if($escHtml){
+        $title = esc_html($title);
+    }
 
     if ($link && !is_wp_error($link)) {
         $title = sprintf('<a href="%s">%s</a>', esc_url($link), $title);
@@ -790,12 +792,7 @@ function oes_get_metadata_html(array $args = []): string
         return '';
     }
 
-    return $oes_post->get_html_metadata_div(
-        $oes_post->get_html_metadata_table_string(),
-        array_merge([
-            'display-header' => isset($args['labels']) ? (oes_language_label_html($args['labels'])) : '',
-            'add-to-toc' => $args['include_toc'] ?? false], $args)
-    );
+    return $oes_post->get_html_metadata_block($args);
 }
 
 /**
