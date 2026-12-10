@@ -139,14 +139,6 @@ function assets(): void
  */
 function editor_assets(): void
 {
-    wp_enqueue_script(
-        'oes-editor-assets',
-        plugins_url('build/index.js', __FILE__),
-        ['wp-blocks', 'wp-element', 'wp-components', 'wp-i18n'],
-        OES_CORE_VERSION,
-        true
-    );
-
     $postTypes = [];
 
     foreach (get_post_types(['show_ui' => true], 'objects') as $postType) {
