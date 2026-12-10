@@ -338,7 +338,7 @@ function popup(): void
     include_once __DIR__ . '/popup/functions-popup.php';
 
     oes_add_style('oes-popup', '/includes/popup/assets/popup.css');
-    oes_add_script('oes-popup', '/includes/popup/assets/popup.' . oes_minify() . 'js');
+    oes_add_script('oes-popup', '/includes/popup/assets/popup.' . oes_minify() . '.js');
     oes_add_script_admin('oes-admin-popup', '/assets/js/admin-popup' . oes_minify() . '.js', ['jquery']);
     oes_add_script_admin('oes-popup-admin', '/includes/popup/assets/popup-admin' . oes_minify() . '.js', ['wp-rich-text', 'wp-element', 'wp-editor']);
     add_filter('the_content', '\OES\Popup\render_for_frontend');
