@@ -1,5 +1,5 @@
 {
-	"apiVersion": 2,
+	"apiVersion": 3,
 	"name": "oes/image-panel-core",
 	"title": "OES Image Panel",
 	"description": "An expandable image panel block.",

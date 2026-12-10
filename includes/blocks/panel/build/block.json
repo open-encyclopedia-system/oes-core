@@ -1,5 +1,5 @@
 {
-  "apiVersion": 2,
+  "apiVersion": 3,
   "name": "oes/panel-core",
   "title": "OES Panel",
   "description": "A collapsible panel block with a title and toggle.",
