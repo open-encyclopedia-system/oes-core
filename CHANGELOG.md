@@ -2,8 +2,15 @@
 
 ## [Unreleased]
 
+
 ### Added
 - new Export formats: Json-Ld, Dublin Core XML,...
+- `includeToc` block attribute: the heading of a block can now be included in or excluded from the table of contents (default: included)
+- New block styles for Archive Loop block: Card, Static, Two Columns and Three Columns
+- Featured Post block: title is now shown in the editor to make blocks easier to identify (no effect on the frontend output)
+- Archives: posts and terms can be left out of the archive via a skip check (`skip_post()`)
+- Styles for notes displayed in search results
+- Styles for `ul.oes-list` (no list marker, label followed by a colon)
 
 ### Changed
 - Refactored `OES_Core` into smaller components, each with a single responsibility
@@ -11,11 +18,28 @@
 - Cached the data model built from the config post and ACF field groups, so it no longer rebuilds the same structures on every request.
 - Standardize call to OES(). Remove globals
 - Hiding or showing the WordPress native "comments" and "posts" and adding separators inside the admin menu is now an option in Advanced rather than a function
+- Moved classic theme behaviour of `OES_Object`, `OES_Post` and `OES_Term` into traits (marked `@oesLegacy`)
+- Block editor: post type options are now read from localized data (`oesData.postTypes`) instead of being fetched via the REST API, so they are available without a loading state. Empty option value is now `''` instead of `0`
+- `oes_normalize_language()`: `'all'` is now treated like an empty value and resolves to the current language; new optional `$default` parameter. Field rendering uses this function
+- `Shortcode::information_html()` is now `public`
+- Archives: the singular and plural count labels are hidden by default and shown via script
+- Archives: the "other" group is now always sorted last
 
 ### Fixed
 - Class guards now use `! class_exists( __NAMESPACE__ . '\ClassName', false )` instead of hardcoded fully qualified names with an early `return`. This avoids autoloader calls during the check and keeps guards correct if a namespace is renamed.
 - Media Label Settings
-- 
+- Display GND Shortcodes in Endnotes
+- Index pages are no longer served with status 404; they now return 200 with `noindex, follow`
+- Slug of the index page was evaluated as a boolean instead of the slug
+- Admin page script is registered with the plugin version, so browsers reload it after updates
+- LOD boxes: all boxes with the same ID are now loaded, not only the first one
+- Parent taxonomy terms are now loaded from the parent post
+- REST: `prepare_post_object()` no longer triggers errors when the value is an ID or a `WP_Post`
+- Image figcaption functions no longer raise warnings when an image has no `ID`
+
+### Removed
+- Popup notes (endnotes): script that corrected non-sequential numbering
+
 ## 3.0.1 - 2026-10-01
 
 ### Added
