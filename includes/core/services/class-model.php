@@ -118,7 +118,7 @@ final class Model implements \OES\Service\Exportable
                 $target[$key]['field_options'][$field['key']][$optionKey] = $field[$optionKey] ?? $defaultOption;
             }
 
-            foreach ($apiKeys as $apiKey => $ignore) {
+            foreach ($apiKeys as $apiKey) {
                 if (isset($field[$apiKey . '_properties'])) {
                     $target[$key]['field_options'][$field['key']][$apiKey . '_properties'] =
                         $field[$apiKey . '_properties'];
