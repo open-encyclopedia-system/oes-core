@@ -194,10 +194,7 @@ if (!class_exists(__NAMESPACE__ . '\Schema_Mapping', false)) {
                     ]
                 );
             } else {
-
-                $stringValue = $data[$paramKey . '_string'] ?? '';
-
-                $this->render_select_row($param['label'] ?? $optionName, $optionName, $value, $inputOptions, $isMultiple, true, $stringValue);
+                $this->render_select_row($param['label'] ?? $optionName, $optionName, $value, $inputOptions, $isMultiple);
             }
         }
 
