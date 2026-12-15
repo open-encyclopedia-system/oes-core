@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.0.2] - 2026-12-15
+
+### Fixed
+- Context link: `oes_get_context_link_html()` now reads labels, link, additional and params from `$args` instead of an undefined `$attributes` variable.
+
 ## 3.0.1 - 2026-10-01
 
 ### Added
