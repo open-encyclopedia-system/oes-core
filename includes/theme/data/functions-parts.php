@@ -886,13 +886,13 @@ function oes_get_context_link_html(array $args = []): string
 {
     global $oes_language;
 
-    $label = $attributes['labels'][$oes_language] ?? __('Open', 'oes');
-    $url = $attributes['link'] ?? '';
-    $additional = json_decode($attributes['additional'] ?? '', true) ?? [];
+    $label = $args['labels'][$oes_language] ?? __('Open', 'oes');
+    $url = $args['link'] ?? '';
+    $additional = json_decode($args['additional'] ?? '', true) ?? [];
 
     $params = [];
 
-    foreach ($attributes['params'] ?? [] as $param) {
+    foreach ($args['params'] ?? [] as $param) {
 
         $value = oes_resolve_context_param($param, $additional);
 
