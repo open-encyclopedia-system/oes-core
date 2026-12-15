@@ -306,6 +306,7 @@ if (!class_exists(__NAMESPACE__ . '\Tool', false)) {
             }
 
             $this->validate_form_input_size();
+            $this->before_admin_post_tool_action();
             $this->admin_post_tool_action();
             $this->after_admin_post_tool_action();
 
@@ -386,6 +387,16 @@ if (!class_exists(__NAMESPACE__ . '\Tool', false)) {
          * @return void
          */
         protected function admin_post_tool_action(): void
+        {
+        }
+
+        /**
+         * Executes the tool’s specific logic before form submit.
+         * Override in child classes.
+         *
+         * @return void
+         */
+        protected function before_admin_post_tool_action(): void
         {
         }
 

@@ -142,10 +142,14 @@ if (!class_exists(__NAMESPACE__ . '\Config', false)) {
         }
 
         /** @inheritdoc */
-        protected function admin_post_tool_action(): void
+        protected function before_admin_post_tool_action(): void
         {
             $this->prepare_form_attributes();
+        }
 
+        /** @inheritdoc */
+        protected function admin_post_tool_action(): void
+        {
             if (!current_user_can($this->capability)) {
                 wp_die(__('You are not allowed to modify these settings.', 'oes'));
             }
