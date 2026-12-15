@@ -16,6 +16,10 @@ namespace OES\Admin\Tools;
  */
 function normalize_option_value($newValue, $oldValue)
 {
+    if (is_bool($oldValue) && is_array($newValue)) {
+        return $newValue;
+    }
+
     // Checkbox toggle
     if (is_bool($oldValue) && !is_bool($newValue)) {
         return $newValue === 'on';
