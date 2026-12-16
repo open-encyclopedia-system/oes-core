@@ -273,6 +273,8 @@ function import_model_from_json(): void
     delete_oes_objects();
     insert_data_model_as_an_oes_objects(read_data_from_application_json_file());
     set_default_options();
+
+    do_action('oes/model_imported');
 }
 
 

@@ -76,6 +76,7 @@ final class Cache
     public function register_invalidation_hooks(): void
     {
         add_action('oes/config_updated', [$this, 'invalidate']);
+        add_action('oes/model_imported', [$this, 'invalidate']);
         //TODO other invalidation after data model loaded, factory reload etc.?
     }
 }
