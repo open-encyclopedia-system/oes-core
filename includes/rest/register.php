@@ -81,6 +81,18 @@ function apis(): void
         }
     ]);
 
+    register_rest_route('oes/v1', '/export/rdf/(?P<id>\d+)', [
+        'methods'             => 'GET',
+        'permission_callback' => '__return_true',
+        'callback'            => function ($request) {
+
+            nocache_headers();
+            $exporter = new \OES\Rest\Export('rdf');
+            $exporter->export_turtle($request['id']);
+            exit;
+        }
+    ]);
+
     register_rest_route('oes/v1', '/fields', [
         'methods' => 'GET',
         'callback' => function () {

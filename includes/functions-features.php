@@ -573,11 +573,13 @@ function search(): void
 function export(): void
 {
     include_once __DIR__ . '/rest/class-export.php';
+    include_once __DIR__ . '/rest/class-turtle_writer.php';
     include_once __DIR__ . '/rest/register.php';
 
     include_once __DIR__ . '/rest/data/class-post.php';
     include_once __DIR__ . '/rest/data/class-post_dc.php';
     include_once __DIR__ . '/rest/data/class-post_jsonld.php';
+    include_once __DIR__ . '/rest/data/class-post_rdf.php';
     include_once __DIR__ . '/rest/data/class-post_txt.php';
     include_once __DIR__ . '/rest/data/class-post_tei.php';
 

@@ -71,6 +71,15 @@ if (!class_exists(__NAMESPACE__ . '\Export', false)) {
             }
         }
 
+        public function export_turtle(int $postID): void
+        {
+            $preparedPost = $this->get_prepared_post($postID);
+
+            if ($preparedPost && method_exists($preparedPost, 'echo_turtle')) {
+                $preparedPost->echo_turtle();
+            }
+        }
+
         public function get_xml_array(int $postID): array
         {
             $preparedPost = $this->get_prepared_post($postID);
