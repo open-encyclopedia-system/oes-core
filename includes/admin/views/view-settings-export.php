@@ -143,10 +143,10 @@
             ?></p>
 
         <ul class="oes-list-disc">
-            <li><?php echo esc_url($url . '/wp-json/oes/v1/tei/1234'); ?></li>
-            <li><?php echo esc_url($url . '/wp-json/oes/v1/dc/1234'); ?></li>
-            <li><?php echo esc_url($url . '/wp-json/oes/v1/json/1234'); ?></li>
-            <li><?php echo esc_url($url . '/wp-json/oes/v1/text/1234'); ?></li>
+            <li><?php echo esc_url($url . '/wp-json/oes/v1/export/tei/1234'); ?></li>
+            <li><?php echo esc_url($url . '/wp-json/oes/v1/export/dc/1234'); ?></li>
+            <li><?php echo esc_url($url . '/wp-json/oes/v1/export/json/1234'); ?></li>
+            <li><?php echo esc_url($url . '/wp-json/oes/v1/export/text/1234'); ?></li>
         </ul>
 
         <p><?php
@@ -156,7 +156,7 @@
         </p>
 
         <ul class="oes-list-disc">
-            <li><?php echo esc_url($url . '/wp-json/oes/v1/raw/1234'); ?></li>
+            <li><?php echo esc_url($url . '/wp-json/oes/v1/export/raw/1234'); ?></li>
         </ul>
 
         <h2><?php esc_html_e('Open Questions (in development)', 'oes'); ?></h2>
